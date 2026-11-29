@@ -58,7 +58,7 @@ module.exports = ({ config }) => {
             permissions: [
                 'android.permission.ACCESS_FINE_LOCATION',
                 'android.permission.ACCESS_COARSE_LOCATION',
-                'android.permission.ACCESS_BACKGROUND_LOCATION', // ✅ Requerido para delivery en tiempo real
+                'android.permission.ACCESS_BACKGROUND_LOCATION',
                 'android.permission.CAMERA',
                 'android.permission.RECEIVE_BOOT_COMPLETED',
                 'android.permission.VIBRATE',
@@ -68,7 +68,7 @@ module.exports = ({ config }) => {
                 'android.permission.ACCESS_WIFI_STATE',
                 'android.permission.POST_NOTIFICATIONS',
                 'android.permission.FOREGROUND_SERVICE',
-                'android.permission.FOREGROUND_SERVICE_LOCATION', // ✅ Requerido para Android 14+ / Servicios en primer plano
+                'android.permission.FOREGROUND_SERVICE_LOCATION',
             ],
             intentFilters: [
                 {
@@ -121,7 +121,7 @@ module.exports = ({ config }) => {
                 'expo-location',
                 {
                     isIosBackgroundLocationEnabled: true,
-                    isAndroidBackgroundLocationEnabled: true, // ✅ Habilitado para app de repartidor/delivery
+                    isAndroidBackgroundLocationEnabled: true,
                     isAndroidForegroundServiceEnabled: true,
                     locationAlwaysAndWhenInUsePermission: 'KrustyBurger necesita tu ubicación para el seguimiento de pedidos en tiempo real.',
                     locationAlwaysPermission: 'KrustyBurger necesita tu ubicación para el seguimiento de pedidos en tiempo real.',
@@ -147,10 +147,44 @@ module.exports = ({ config }) => {
                         compileSdkVersion: 37,
                         targetSdkVersion: 36,
                         buildToolsVersion: '37.0.0',
-                        agpVersion: '9.0.0', // ✅ Soluciona la advertencia de Gradle 9.0 en Google Play Console
+                        agpVersion: '9.0.0',
                         enableMinifyInReleaseBuilds: true,
                         enableShrinkResourcesInReleaseBuilds: true,
-                        extraProguardRules: '-keep class expo.modules.notifications.** { *; }'
+                        extraProguardRules: `
+                          # ============================================================
+                          # PROGUARD RULES - Krusty Burger
+                          # Necesarias para que R8 no elimine clases que se usan
+                          # por reflexión en runtime (Reanimated, GestureHandler, etc.)
+                          # ============================================================
+
+                          # Expo Notifications
+                          -keep class expo.modules.notifications.** { *; }
+
+                          # Expo Modules Core (genérico, por si acaso)
+                          -keep class expo.modules.** { *; }
+
+                          # React Native Gesture Handler
+                          -keep class com.swmansion.gesturehandler.** { *; }
+                          -keepclassmembers class * extends com.facebook.react.bridge.JavaScriptModule { *; }
+                          -keepclassmembers class * extends com.facebook.react.bridge.NativeModule { *; }
+                          -keepclassmembers class * { @com.facebook.react.bridge.ReactMethod *; }
+
+                          # React Native Reanimated
+                          -keep class com.swmansion.reanimated.** { *; }
+
+                          # React Native Worklets (dependencia de Reanimated 4)
+                          -keep class com.swmansion.worklets.** { *; }
+
+                          # React Native Core - TurboModules
+                          -keep class com.facebook.react.turbomodule.** { *; }
+                          -keep class com.facebook.react.bridge.** { *; }
+                          -keep class com.facebook.react.uimanager.** { *; }
+
+                          # Hermes
+                          -keep class com.facebook.hermes.** { *; }
+                          -keep class com.facebook.hermes.unicode.** { *; }
+                          -keep class com.facebook.jni.** { *; }
+                        `,
                     },
                     ios: {
                         deploymentTarget: '16.4',
@@ -164,7 +198,7 @@ module.exports = ({ config }) => {
                     maxMetaspace: '1g',
                 },
             ],
-            './plugins/withForegroundServiceLocation.js', // ✅ Plugin nativo para asegurar el foregroundServiceType="location"
+            './plugins/withForegroundServiceLocation.js',
             'expo-web-browser',
             '@react-native-community/datetimepicker',
             'expo-sharing',
