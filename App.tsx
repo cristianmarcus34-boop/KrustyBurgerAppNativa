@@ -723,273 +723,277 @@ function AppInterna() {
     <PaperProvider theme={paperThemeKrusty}>
       <BottomSheetModalProvider>
         <View style={[styles.root, { backgroundColor: tema.colors.fondo }]}>
-          <NavigationContainer
-            ref={navigationRef}
-            linking={linking}
-            theme={themeAppKrusty}
-            fallback={<View style={{ flex: 1, backgroundColor: tema.colors.fondo }} />}
-          >
-            {/* 🛡️ ErrorBoundary envuelve al Navigator completo */}
-            <ErrorBoundary>
-              <Stack.Navigator
-                screenOptions={{ headerShown: false }}
-                initialRouteName={
-                  !sesion
-                    ? 'Bienvenida'
-                    : esAdministrador
-                      ? 'PanelAdmin'
-                      : esRepartidor
-                        ? 'Transmision'
-                        : 'Principal'
-                }
-              >
-                {/* 👤 USUARIO NO AUTENTICADO */}
-                {!sesion ? (
-                  <Stack.Group>
-                    <Stack.Screen name="Bienvenida" component={PantallaBienvenida} />
-                    <Stack.Screen name="Login" component={PantallaLogin} />
-                    <Stack.Screen name="Registro" component={PantallaRegistro} />
-                    <Stack.Screen name="ResetPassword" component={PantallaResetPassword} />
-                    <Stack.Screen
-                      name="NuevaContrasena"
-                      component={PantallaNuevaContrasena}
-                      initialParams={{ token: null }}
-                    />
+          {appLista ? (
+            <NavigationContainer
+              ref={navigationRef}
+              linking={linking}
+              theme={themeAppKrusty}
+              fallback={<View style={{ flex: 1, backgroundColor: tema.colors.fondo }} />}
+            >
+              {/* 🛡️ ErrorBoundary envuelve al Navigator completo */}
+              <ErrorBoundary>
+                <Stack.Navigator
+                  screenOptions={{ headerShown: false }}
+                  initialRouteName={
+                    !sesion
+                      ? 'Bienvenida'
+                      : esAdministrador
+                        ? 'PanelAdmin'
+                        : esRepartidor
+                          ? 'Transmision'
+                          : 'Principal'
+                  }
+                >
+                  {/* 👤 USUARIO NO AUTENTICADO */}
+                  {!sesion ? (
+                    <Stack.Group>
+                      <Stack.Screen name="Bienvenida" component={PantallaBienvenida} />
+                      <Stack.Screen name="Login" component={PantallaLogin} />
+                      <Stack.Screen name="Registro" component={PantallaRegistro} />
+                      <Stack.Screen name="ResetPassword" component={PantallaResetPassword} />
+                      <Stack.Screen
+                        name="NuevaContrasena"
+                        component={PantallaNuevaContrasena}
+                        initialParams={{ token: null }}
+                      />
 
-                    <Stack.Screen name="Principal" component={PestanasCliente} />
-                    <Stack.Screen
-                      name="Carrito"
-                      component={PantallaCarrito}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="Ofertas"
-                      component={PantallaOfertas}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="DetalleProducto"
-                      component={PantallaDetalleProducto}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="DetalleOferta"
-                      component={PantallaDetalleOferta}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Terminos"
-                      component={PantallaTerminos}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="Privacidad"
-                      component={PantallaPrivacidad}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                  </Stack.Group>
-                ) : esAdministrador ? (
-                  // 👑 ADMINISTRADOR
-                  <Stack.Group>
-                    <Stack.Screen name="PanelAdmin" component={PantallaPanelAdmin} />
-                    <Stack.Screen name="GestionPedidos" component={PantallaGestionPedidos} />
-                    <Stack.Screen name="GestionMenu" component={PantallaGestionMenu} />
-                    <Stack.Screen name="GestionClientes" component={PantallaGestionClientes} />
-                    <Stack.Screen name="Estadisticas" component={PantallaEstadisticas} />
-                    <Stack.Screen
-                      name="GestionOfertas"
-                      component={PantallaGestionOfertas}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="ConfiguracionEnvios"
-                      component={PantallaConfiguracionEnvios}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="GestionRecompensas"
-                      component={PantallaGestionRecompensas}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="NotificacionesAdmin"
-                      component={PantallaNotificacionesAdmin}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="ListaCupones"
-                      component={PantallaListaCupones}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="CrearCupon"
-                      component={PantallaCrearCupon}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="EditarCupon"
-                      component={PantallaCrearCupon}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="GestionHero"
-                      component={PantallaGestionHero}
-                      options={{ headerShown: false }}
-                    />
+                      <Stack.Screen name="Principal" component={PestanasCliente} />
+                      <Stack.Screen
+                        name="Carrito"
+                        component={PantallaCarrito}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="Ofertas"
+                        component={PantallaOfertas}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="DetalleProducto"
+                        component={PantallaDetalleProducto}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="DetalleOferta"
+                        component={PantallaDetalleOferta}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Terminos"
+                        component={PantallaTerminos}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="Privacidad"
+                        component={PantallaPrivacidad}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                    </Stack.Group>
+                  ) : esAdministrador ? (
+                    // 👑 ADMINISTRADOR
+                    <Stack.Group>
+                      <Stack.Screen name="PanelAdmin" component={PantallaPanelAdmin} />
+                      <Stack.Screen name="GestionPedidos" component={PantallaGestionPedidos} />
+                      <Stack.Screen name="GestionMenu" component={PantallaGestionMenu} />
+                      <Stack.Screen name="GestionClientes" component={PantallaGestionClientes} />
+                      <Stack.Screen name="Estadisticas" component={PantallaEstadisticas} />
+                      <Stack.Screen
+                        name="GestionOfertas"
+                        component={PantallaGestionOfertas}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="ConfiguracionEnvios"
+                        component={PantallaConfiguracionEnvios}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="GestionRecompensas"
+                        component={PantallaGestionRecompensas}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="NotificacionesAdmin"
+                        component={PantallaNotificacionesAdmin}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="ListaCupones"
+                        component={PantallaListaCupones}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="CrearCupon"
+                        component={PantallaCrearCupon}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="EditarCupon"
+                        component={PantallaCrearCupon}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="GestionHero"
+                        component={PantallaGestionHero}
+                        options={{ headerShown: false }}
+                      />
 
-                    {/* 🆕 NUEVA PANTALLA DE REPARTIDORES */}
-                    <Stack.Screen
-                      name="Repartidores"
-                      component={PantallaRepartidores}
-                      options={{ headerShown: false }}
-                    />
+                      {/* 🆕 NUEVA PANTALLA DE REPARTIDORES */}
+                      <Stack.Screen
+                        name="Repartidores"
+                        component={PantallaRepartidores}
+                        options={{ headerShown: false }}
+                      />
 
-                    <Stack.Screen name="Principal" component={PestanasCliente} />
-                    <Stack.Screen
-                      name="Carrito"
-                      component={PantallaCarrito}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="Ofertas"
-                      component={PantallaOfertas}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Seguimiento"
-                      component={PantallaSeguimiento}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="DetalleProducto"
-                      component={PantallaDetalleProducto}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="DetalleOferta"
-                      component={PantallaDetalleOferta}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Recompensas"
-                      component={PantallaRecompensas}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Checkout"
-                      component={PantallaCheckout}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="NotificacionesUsuario"
-                      component={PantallaNotificacionesUsuario}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="MisCupones"
-                      component={PantallaMisCupones}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="CanjearCupon"
-                      component={PantallaCanjearCupon}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Terminos"
-                      component={PantallaTerminos}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="Privacidad"
-                      component={PantallaPrivacidad}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                  </Stack.Group>
-                ) : esRepartidor ? (
-                  // 🛵 REPARTIDOR
-                  <Stack.Group>
-                    <Stack.Screen name="Transmision" component={PantallaTransmision} />
-                    <Stack.Screen
-                      name="Terminos"
-                      component={PantallaTerminos}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="Privacidad"
-                      component={PantallaPrivacidad}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                  </Stack.Group>
-                ) : (
-                  // 👤 CLIENTE AUTENTICADO
-                  <Stack.Group>
-                    <Stack.Screen name="Principal" component={PestanasCliente} />
-                    <Stack.Screen
-                      name="Carrito"
-                      component={PantallaCarrito}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="Ofertas"
-                      component={PantallaOfertas}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Seguimiento"
-                      component={PantallaSeguimiento}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="DetalleProducto"
-                      component={PantallaDetalleProducto}
-                      options={HEADER_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="DetalleOferta"
-                      component={PantallaDetalleOferta}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Recompensas"
-                      component={PantallaRecompensas}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Checkout"
-                      component={PantallaCheckout}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="NotificacionesUsuario"
-                      component={PantallaNotificacionesUsuario}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="MisCupones"
-                      component={PantallaMisCupones}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="CanjearCupon"
-                      component={PantallaCanjearCupon}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Terminos"
-                      component={PantallaTerminos}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                    <Stack.Screen
-                      name="Privacidad"
-                      component={PantallaPrivacidad}
-                      options={HEADER_LEGAL_OPTIONS}
-                    />
-                  </Stack.Group>
-                )}
-              </Stack.Navigator>
-            </ErrorBoundary>
-          </NavigationContainer>
+                      <Stack.Screen name="Principal" component={PestanasCliente} />
+                      <Stack.Screen
+                        name="Carrito"
+                        component={PantallaCarrito}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="Ofertas"
+                        component={PantallaOfertas}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Seguimiento"
+                        component={PantallaSeguimiento}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="DetalleProducto"
+                        component={PantallaDetalleProducto}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="DetalleOferta"
+                        component={PantallaDetalleOferta}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Recompensas"
+                        component={PantallaRecompensas}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Checkout"
+                        component={PantallaCheckout}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="NotificacionesUsuario"
+                        component={PantallaNotificacionesUsuario}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="MisCupones"
+                        component={PantallaMisCupones}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="CanjearCupon"
+                        component={PantallaCanjearCupon}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Terminos"
+                        component={PantallaTerminos}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="Privacidad"
+                        component={PantallaPrivacidad}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                    </Stack.Group>
+                  ) : esRepartidor ? (
+                    // 🛵 REPARTIDOR
+                    <Stack.Group>
+                      <Stack.Screen name="Transmision" component={PantallaTransmision} />
+                      <Stack.Screen
+                        name="Terminos"
+                        component={PantallaTerminos}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="Privacidad"
+                        component={PantallaPrivacidad}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                    </Stack.Group>
+                  ) : (
+                    // 👤 CLIENTE AUTENTICADO
+                    <Stack.Group>
+                      <Stack.Screen name="Principal" component={PestanasCliente} />
+                      <Stack.Screen
+                        name="Carrito"
+                        component={PantallaCarrito}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="Ofertas"
+                        component={PantallaOfertas}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Seguimiento"
+                        component={PantallaSeguimiento}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="DetalleProducto"
+                        component={PantallaDetalleProducto}
+                        options={HEADER_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="DetalleOferta"
+                        component={PantallaDetalleOferta}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Recompensas"
+                        component={PantallaRecompensas}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Checkout"
+                        component={PantallaCheckout}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="NotificacionesUsuario"
+                        component={PantallaNotificacionesUsuario}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="MisCupones"
+                        component={PantallaMisCupones}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="CanjearCupon"
+                        component={PantallaCanjearCupon}
+                        options={{ headerShown: false }}
+                      />
+                      <Stack.Screen
+                        name="Terminos"
+                        component={PantallaTerminos}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                      <Stack.Screen
+                        name="Privacidad"
+                        component={PantallaPrivacidad}
+                        options={HEADER_LEGAL_OPTIONS}
+                      />
+                    </Stack.Group>
+                  )}
+                </Stack.Navigator>
+              </ErrorBoundary>
+            </NavigationContainer>
+          ) : (
+            <View style={{ flex: 1, backgroundColor: tema.colors.fondo }} />
+          )}
 
           {debeMostrarSplash && (
             <View style={StyleSheet.absoluteFill} pointerEvents="auto">
