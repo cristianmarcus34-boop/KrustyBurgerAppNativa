@@ -1,4 +1,4 @@
-﻿// screens/cliente/PantallaMenu.tsx - V7 (Modo oscuro + Android safe + filtros + responsive)
+﻿// screens/cliente/PantallaMenu.tsx - V8 (Mapeo de categorías DB → App)
 import React, { useEffect, useState, useRef, useCallback, useMemo, memo } from 'react';
 import {
   View,
@@ -45,6 +45,17 @@ import { formatearPrecio } from '../../lib/formateador';
 import { FUENTES } from '../../lib/fuentes';
 import { useColores, type PaletaTema } from '../../lib/theme';
 import { useFocusEffect } from '@react-navigation/native';
+
+// ============================================================
+// 🔄 MAPEO DE CATEGORÍAS (App → DB)
+// La app usa IDs cortos; la DB tiene nombres más largos.
+// ============================================================
+const MAPA_CATEGORIAS: Record<string, string[]> = {
+  burgers: ['hamburguesas', 'burgers', 'burger', 'hamburguesa'],
+  bebidas: ['bebidas', 'bebida'],
+  postres: ['postres', 'postre'],
+  acompanantes: ['acompañamientos', 'acompanantes', 'acompañamiento', 'extras'],
+};
 
 // ============================================================
 // 🧮 TAMAÑOS RESPONSIVE
@@ -533,12 +544,16 @@ export default function PantallaMenu(props: any) {
   const cardWidth = modoGrid ? tamanos.cardWidthGrid : tamanos.cardWidthList;
   const categoriaItemFullWidth = tamanos.catWidth + tamanos.catMarginRight;
 
+  // ============================================================
+  // 🔄 CARGA DE PRODUCTOS CON MAPEO DE CATEGORÍAS
+  // ============================================================
   const cargarProductos = useCallback(async () => {
     setCargando(true);
     try {
       let consulta = supabase.from('productos').select('*');
       if (categoriaSeleccionada !== 'Todas') {
-        consulta = consulta.eq('categoria', categoriaSeleccionada);
+        const valores = MAPA_CATEGORIAS[categoriaSeleccionada] || [categoriaSeleccionada];
+        consulta = consulta.in('categoria', valores);
       }
       const { data, error } = await consulta;
       if (error) throw error;
@@ -1014,174 +1029,97 @@ export default function PantallaMenu(props: any) {
             const seleccionada = categoriaSeleccionada === item.id;
             return (
               <Animated2.View entering={FadeInDown.delay(index * 40).springify()}>
-                <TouchableRipple
+                <TouchableOpacity
                   onPress={() => {
                     Haptics.selectionAsync().catch(() => { });
                     setCategoriaSeleccionada(item.id);
                   }}
-                  borderless
-                  rippleColor={seleccionada ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.1)'}
                   style={[
-                    estilos.category,
+                    estilos.categoriaChip,
                     {
                       height: tamanos.catHeight,
-                      paddingHorizontal: tamanos.catWidth * 0.14,
-                      marginRight: tamanos.catMarginRight,
+                      width: tamanos.catWidth,
                       borderRadius: tamanos.catRadius,
+                      marginRight: tamanos.catMarginRight,
                       backgroundColor: seleccionada ? colores.accent : colores.surface,
                       borderColor: seleccionada ? colores.accent : colores.border,
                     },
                   ]}
+                  activeOpacity={0.85}
                 >
-                  <View style={estilos.categoryInner}>
-                    <Ionicons
-                      name={item.icono}
-                      size={tamanos.catIconSize}
-                      color={seleccionada ? '#FFFFFF' : colores.textSecondary}
-                      style={{ marginRight: 6 }}
-                    />
-                    <Text
-                      style={[
-                        estilos.categoryText,
-                        {
-                          fontSize: tamanos.catTextSize,
-                          color: seleccionada ? '#FFFFFF' : colores.textSecondary,
-                        },
-                      ]}
-                      allowFontScaling={false}
-                      numberOfLines={1}
-                    >
-                      {item.label}
-                    </Text>
-                  </View>
-                </TouchableRipple>
+                  <Ionicons
+                    name={item.icono}
+                    size={tamanos.catIconSize}
+                    color={seleccionada ? '#FFFFFF' : colores.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      estilos.categoriaChipText,
+                      {
+                        fontSize: tamanos.catTextSize,
+                        color: seleccionada ? '#FFFFFF' : colores.text,
+                      },
+                    ]}
+                    numberOfLines={1}
+                    allowFontScaling={false}
+                  >
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
               </Animated2.View>
             );
           }}
-          keyExtractor={(item) => item.id}
         />
       </Animated.View>
 
-      {/* LISTA PRODUCTOS */}
-      {cargando ? (
-        <View style={estilos.loadingContainer}>
-          <View style={estilos.skeletonRow}>
-            <SkeletonCard
-              width={(screenWidth - tamanos.padding * 2 - tamanos.cardGap) / 2}
-              height={tamanos.imageHeight + 70}
-              radius={tamanos.cardRadius}
-              colores={colores}
-            />
-            <SkeletonCard
-              width={(screenWidth - tamanos.padding * 2 - tamanos.cardGap) / 2}
-              height={tamanos.imageHeight + 70}
-              radius={tamanos.cardRadius}
-              colores={colores}
-            />
-          </View>
-          <View style={estilos.skeletonRow}>
-            <SkeletonCard
-              width={(screenWidth - tamanos.padding * 2 - tamanos.cardGap) / 2}
-              height={tamanos.imageHeight + 70}
-              radius={tamanos.cardRadius}
-              colores={colores}
-            />
-            <SkeletonCard
-              width={(screenWidth - tamanos.padding * 2 - tamanos.cardGap) / 2}
-              height={tamanos.imageHeight + 70}
-              radius={tamanos.cardRadius}
-              colores={colores}
-            />
-          </View>
-          <View style={estilos.loadingIndicatorRow}>
-            <ActivityIndicator size="small" color={colores.accent} />
-            <Text
-              style={[
-                estilos.loadingText,
-                { fontSize: tamanos.loadingTextSize, color: colores.textSecondary },
-              ]}
-              allowFontScaling={false}
-            >
-              Cargando el menú...
+      {/* LISTA DE PRODUCTOS */}
+      <Animated2.View style={[{ flex: 1 }, headerShrinkStyle]}>
+        {cargando ? (
+          <View style={estilos.loadingContainer}>
+            <ActivityIndicator size="large" color={colores.accent} />
+            <Text style={[estilos.loadingText, { fontSize: tamanos.loadingTextSize, color: colores.textSecondary }]} allowFontScaling={false}>
+              Cargando menú...
             </Text>
           </View>
-        </View>
-      ) : (
-        <FlatList
-          data={datosFormateados}
-          renderItem={renderProducto}
-          keyExtractor={(item, index) => item.id?.toString() || `empty-${index}`}
-          contentContainerStyle={[
-            estilos.productList,
-            {
-              paddingHorizontal: tamanos.padding,
-              paddingBottom: insets.bottom + 80,
-              paddingTop: tamanos.cardGap,
-            },
-          ]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colores.accent}
-              colors={[colores.accent]}
-            />
-          }
-          removeClippedSubviews={true}
-          maxToRenderPerBatch={10}
-          updateCellsBatchingPeriod={50}
-          initialNumToRender={8}
-          windowSize={5}
-          ListEmptyComponent={
-            <View
-              style={[
-                estilos.emptyContainer,
-                { paddingTop: 60, paddingHorizontal: tamanos.padding },
-              ]}
-            >
-              <View
-                style={[
-                  estilos.emptyIconWrap,
-                  {
-                    backgroundColor: colores.accent + '12',
-                    borderColor: colores.accent + '20',
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={busqueda ? 'search-outline' : 'restaurant-outline'}
-                  size={36}
-                  color={colores.accent}
-                />
-              </View>
-              <Text
-                style={[
-                  estilos.emptyText,
-                  { fontSize: tamanos.emptyTextSize, color: colores.text },
-                ]}
-                allowFontScaling={false}
-              >
-                {busqueda ? 'Sin resultados' : 'Productos en esta categoría'}
-              </Text>
-              <Text
-                style={[
-                  estilos.emptySubtext,
-                  { fontSize: tamanos.emptySubtextSize, color: colores.textSecondary },
-                ]}
-                allowFontScaling={false}
-              >
-                {busqueda
-                  ? `No encontramos "${busqueda}". Probá otra búsqueda.`
-                  : 'Pronto tendremos más opciones para vos'}
-              </Text>
-            </View>
-          }
-          key={modoGrid ? 'grid' : 'list'}
-          numColumns={numColumns}
-          columnWrapperStyle={numColumns > 1 ? estilos.columnWrapper : undefined}
-        />
-      )}
+        ) : productosFiltrados.length === 0 ? (
+          <View style={estilos.emptyContainer}>
+            <Ionicons name="search-outline" size={48} color={colores.textTertiary} />
+            <Text style={[estilos.emptyText, { fontSize: tamanos.emptyTextSize, color: colores.text }]} allowFontScaling={false}>
+              No hay productos
+            </Text>
+            <Text style={[estilos.emptySubtext, { fontSize: tamanos.emptySubtextSize, color: colores.textSecondary }]} allowFontScaling={false}>
+              {busqueda ? 'Probá con otra búsqueda' : 'Esta categoría está vacía'}
+            </Text>
+          </View>
+        ) : (
+          <FlatList
+            data={datosFormateados}
+            renderItem={renderProducto}
+            keyExtractor={(item, index) => `${item.id}-${index}`}
+            numColumns={numColumns}
+            key={`${modoGrid}-${numColumns}`}
+            columnWrapperStyle={modoGrid ? { gap: tamanos.cardGap } : undefined}
+            contentContainerStyle={[
+              estilos.flatListContent,
+              {
+                paddingHorizontal: tamanos.padding,
+                paddingTop: tamanos.cardGap,
+                paddingBottom: insets.bottom + 100,
+                gap: tamanos.cardGap,
+              },
+            ]}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colores.accent}
+                colors={[colores.accent]}
+              />
+            }
+          />
+        )}
+      </Animated2.View>
 
       {/* MODAL DE FILTROS */}
       <Modal
@@ -1189,138 +1127,116 @@ export default function PantallaMenu(props: any) {
         transparent
         animationType="slide"
         onRequestClose={() => setSheetVisible(false)}
-        statusBarTranslucent
       >
-        <View style={estilos.modalRoot}>
+        <Pressable
+          style={estilos.modalOverlay}
+          onPress={() => setSheetVisible(false)}
+        >
           <Pressable
-            style={estilos.modalBackdrop}
-            onPress={() => setSheetVisible(false)}
-          />
+            style={[estilos.modalContent, { backgroundColor: colores.surface }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={estilos.modalHandle} />
+            <Text style={[estilos.modalTitle, { color: colores.text }]} allowFontScaling={false}>
+              Filtros y orden
+            </Text>
 
-          <View style={[estilos.sheetContainer, { backgroundColor: colores.surface }]}>
-            <View style={estilos.sheetHandleWrapper}>
-              <View style={[estilos.sheetHandle, { backgroundColor: colores.textTertiary }]} />
+            {/* ORDEN */}
+            <Text style={[estilos.modalSectionTitle, { color: colores.textSecondary }]} allowFontScaling={false}>
+              Ordenar por
+            </Text>
+            <View style={estilos.modalOptions}>
+              {([
+                { key: 'default', label: 'Relevancia' },
+                { key: 'precio-asc', label: 'Menor precio' },
+                { key: 'precio-desc', label: 'Mayor precio' },
+                { key: 'nombre', label: 'A-Z' },
+              ] as { key: OrdenTipo; label: string }[]).map((op) => {
+                const activo = orden === op.key;
+                return (
+                  <TouchableOpacity
+                    key={op.key}
+                    onPress={() => aplicarOrden(op.key)}
+                    style={[
+                      estilos.modalOptionChip,
+                      {
+                        backgroundColor: activo ? colores.accent : colores.surfaceHover,
+                        borderColor: activo ? colores.accent : colores.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        estilos.modalOptionText,
+                        { color: activo ? '#FFFFFF' : colores.text },
+                      ]}
+                      allowFontScaling={false}
+                    >
+                      {op.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            <View style={estilos.sheetContent}>
-              <View style={estilos.sheetHeader}>
-                <Text style={[estilos.sheetTitle, { color: colores.text }]} allowFontScaling={false}>
-                  Filtros y orden
-                </Text>
-                <TouchableOpacity onPress={limpiarFiltros} hitSlop={8}>
-                  <Text style={[estilos.sheetClear, { color: colores.accent }]} allowFontScaling={false}>
-                    Limpiar
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <Text style={[estilos.sheetSectionTitle, { color: colores.textSecondary }]} allowFontScaling={false}>
-                Ordenar por
-              </Text>
-              <View style={estilos.chipsRow}>
-                {([
-                  { key: 'default', label: 'Recomendado', icon: 'sparkles-outline' },
-                  { key: 'precio-asc', label: 'Menor precio', icon: 'trending-up-outline' },
-                  { key: 'precio-desc', label: 'Mayor precio', icon: 'trending-down-outline' },
-                  { key: 'nombre', label: 'A-Z', icon: 'text-outline' },
-                ] as const).map((opt) => {
-                  const activo = orden === opt.key;
-                  return (
-                    <TouchableRipple
-                      key={opt.key}
-                      onPress={() => aplicarOrden(opt.key)}
-                      borderless
-                      rippleColor="rgba(0,0,0,0.1)"
+            {/* FILTRO */}
+            <Text style={[estilos.modalSectionTitle, { color: colores.textSecondary }]} allowFontScaling={false}>
+              Filtrar por
+            </Text>
+            <View style={estilos.modalOptions}>
+              {([
+                { key: 'todos', label: 'Todos' },
+                { key: 'con-papas', label: 'Con papas' },
+                { key: 'favoritos', label: 'Favoritos' },
+              ] as { key: FiltroTipo; label: string }[]).map((op) => {
+                const activo = filtro === op.key;
+                return (
+                  <TouchableOpacity
+                    key={op.key}
+                    onPress={() => aplicarFiltro(op.key)}
+                    style={[
+                      estilos.modalOptionChip,
+                      {
+                        backgroundColor: activo ? colores.accent : colores.surfaceHover,
+                        borderColor: activo ? colores.accent : colores.border,
+                      },
+                    ]}
+                  >
+                    <Text
                       style={[
-                        estilos.sheetChip,
-                        {
-                          backgroundColor: activo ? colores.accent : colores.surfaceHover,
-                          borderColor: activo ? colores.accent : colores.border,
-                        },
+                        estilos.modalOptionText,
+                        { color: activo ? '#FFFFFF' : colores.text },
                       ]}
+                      allowFontScaling={false}
                     >
-                      <View style={estilos.sheetChipInner}>
-                        <Ionicons
-                          name={opt.icon as any}
-                          size={14}
-                          color={activo ? '#FFFFFF' : colores.textSecondary}
-                        />
-                        <Text
-                          style={[
-                            estilos.sheetChipText,
-                            { color: activo ? '#FFFFFF' : colores.textSecondary },
-                          ]}
-                          allowFontScaling={false}
-                        >
-                          {opt.label}
-                        </Text>
-                      </View>
-                    </TouchableRipple>
-                  );
-                })}
-              </View>
+                      {op.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
-              <Text style={[estilos.sheetSectionTitle, { color: colores.textSecondary, marginTop: 20 }]} allowFontScaling={false}>
-                Filtrar
-              </Text>
-              <View style={estilos.chipsRow}>
-                {([
-                  { key: 'todos', label: 'Todos', icon: 'apps-outline' },
-                  { key: 'con-papas', label: 'Con papas', icon: 'fast-food-outline' },
-                  { key: 'favoritos', label: 'Solo favoritos', icon: 'heart-outline' },
-                ] as const).map((opt) => {
-                  const activo = filtro === opt.key;
-                  return (
-                    <TouchableRipple
-                      key={opt.key}
-                      onPress={() => aplicarFiltro(opt.key)}
-                      borderless
-                      rippleColor="rgba(0,0,0,0.1)"
-                      style={[
-                        estilos.sheetChip,
-                        {
-                          backgroundColor: activo ? colores.accent : colores.surfaceHover,
-                          borderColor: activo ? colores.accent : colores.border,
-                        },
-                      ]}
-                    >
-                      <View style={estilos.sheetChipInner}>
-                        <Ionicons
-                          name={opt.icon as any}
-                          size={14}
-                          color={activo ? '#FFFFFF' : colores.textSecondary}
-                        />
-                        <Text
-                          style={[
-                            estilos.sheetChipText,
-                            { color: activo ? '#FFFFFF' : colores.textSecondary },
-                          ]}
-                          allowFontScaling={false}
-                        >
-                          {opt.label}
-                        </Text>
-                      </View>
-                    </TouchableRipple>
-                  );
-                })}
-              </View>
-
+            {/* ACCIONES */}
+            <View style={estilos.modalActions}>
               <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
-                  setSheetVisible(false);
-                }}
-                style={[estilos.sheetApplyButton, { backgroundColor: colores.accent }]}
-                activeOpacity={0.85}
+                onPress={limpiarFiltros}
+                style={[estilos.modalActionButton, { borderColor: colores.border }]}
               >
-                <Text style={estilos.sheetApplyText} allowFontScaling={false}>
-                  Ver {productosFiltrados.length}{' '}
-                  {productosFiltrados.length === 1 ? 'producto' : 'productos'}
+                <Text style={[estilos.modalActionText, { color: colores.textSecondary }]} allowFontScaling={false}>
+                  Limpiar
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setSheetVisible(false)}
+                style={[estilos.modalActionButton, { backgroundColor: colores.accent, borderColor: colores.accent }]}
+              >
+                <Text style={[estilos.modalActionText, { color: '#FFFFFF' }]} allowFontScaling={false}>
+                  Aplicar
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -1331,49 +1247,49 @@ export default function PantallaMenu(props: any) {
 // ============================================================
 const crearEstilos = (colores: PaletaTema) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: colores.fondo },
-
+    container: { flex: 1 },
     headerGradiente: {
-      position: 'absolute', top: 0, left: 0, right: 0,
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
     },
     headerBlur: {
-      position: 'absolute', top: 0, left: 0, right: 0,
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
     },
     headerCurve: {
-      position: 'absolute', left: 0, right: 0,
+      position: 'absolute',
+      left: 0,
+      right: 0,
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      gap: 12,
     },
     iconButton: {
-      backgroundColor: 'rgba(255,255,255,0.20)',
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.35)',
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: 'rgba(255,255,255,0.2)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.3)',
     },
-    titleBlock: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+    titleBlock: { flex: 1, minWidth: 0 },
     title: {
       fontFamily: FUENTES.display,
-      fontWeight: '400',
-      letterSpacing: 0.5,
-      includeFontPadding: false,
       color: '#FFFFFF',
-      textAlign: 'center',
+      letterSpacing: -0.3,
     },
     titleSub: {
       fontFamily: FUENTES.regular,
-      fontSize: 11,
+      fontSize: 12,
       color: 'rgba(255,255,255,0.85)',
       marginTop: 2,
-      includeFontPadding: false,
-      textAlign: 'center',
     },
-
     searchContainer: {
-      backgroundColor: 'transparent',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
@@ -1383,287 +1299,235 @@ const crearEstilos = (colores: PaletaTema) =>
       flexDirection: 'row',
       alignItems: 'center',
       borderWidth: 1,
-      borderColor: colores.border,
-      shadowColor: colores.cardShadowHeavy,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 1,
-      shadowRadius: 12,
-      elevation: 4,
+      borderColor: 'transparent',
     },
-    searchIconWrap: { alignItems: 'center', justifyContent: 'center' },
+    searchIconWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     searchInputText: {
       fontFamily: FUENTES.regular,
       padding: 0,
-      includeFontPadding: false,
-      textAlignVertical: 'center',
     },
     clearButton: {
-      width: 22, height: 22, borderRadius: 11,
-      alignItems: 'center', justifyContent: 'center',
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     filterButton: {
-      width: 46, height: 46,
+      width: 48,
+      height: 48,
       borderRadius: 14,
-      alignItems: 'center', justifyContent: 'center',
+      alignItems: 'center',
+      justifyContent: 'center',
       borderWidth: 1,
-      shadowColor: colores.cardShadowHeavy,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 1,
-      shadowRadius: 12,
-      elevation: 4,
       position: 'relative',
     },
     filterBadge: {
       position: 'absolute',
-      top: -4, right: -4,
-      minWidth: 18, height: 18, borderRadius: 9,
-      alignItems: 'center', justifyContent: 'center',
-      paddingHorizontal: 4,
+      top: -4,
+      right: -4,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
       borderWidth: 2,
+      paddingHorizontal: 4,
     },
     filterBadgeText: {
       fontFamily: FUENTES.display,
       fontSize: 10,
+      lineHeight: 12,
       includeFontPadding: false,
     },
-
-    categoriesContainer: { backgroundColor: 'transparent' },
-    categoriesList: { gap: 0, paddingVertical: 2 },
-    category: {
+    categoriesContainer: {
+      borderBottomWidth: 0,
+    },
+    categoriesList: { gap: 0 },
+    categoriaChip: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
       borderWidth: 1,
-      overflow: 'hidden',
-      shadowColor: colores.cardShadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 4,
-      elevation: 1,
     },
-    categoryInner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    categoryText: {
+    categoriaChipText: {
       fontFamily: FUENTES.display,
-      letterSpacing: 0.3,
       includeFontPadding: false,
     },
-
-    productList: { flexGrow: 1 },
-    productCardWrapper: { flex: 1 },
+    loadingContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+    },
+    loadingText: {
+      fontFamily: FUENTES.regular,
+    },
+    emptyContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 32,
+      gap: 12,
+    },
+    emptyText: {
+      fontFamily: FUENTES.display,
+      textAlign: 'center',
+    },
+    emptySubtext: {
+      fontFamily: FUENTES.regular,
+      textAlign: 'center',
+    },
+    flatListContent: { flexGrow: 1 },
+    productCardWrapper: {},
     productCard: {
-      borderWidth: 1,
       overflow: 'hidden',
-      shadowColor: colores.cardShadow,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 1,
-      shadowRadius: 14,
-      elevation: 4,
+      borderWidth: 1,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+      elevation: 3,
     },
     productImageContainer: {
-      width: '100%', overflow: 'hidden', position: 'relative',
-      backgroundColor: colores.surfaceHover,
+      position: 'relative',
+      width: '100%',
+      overflow: 'hidden',
     },
     productImage: { width: '100%', height: '100%' },
     productImagePlaceholder: {
-      width: '100%', height: '100%',
-      justifyContent: 'center', alignItems: 'center',
+      width: '100%',
+      height: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     productImageOverlay: {
-      position: 'absolute', bottom: 0, left: 0, right: 0, height: '45%',
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: '50%',
     },
     badgeConPapas: {
-      position: 'absolute', top: 10, left: 10,
-      flexDirection: 'row', alignItems: 'center',
-      backgroundColor: 'rgba(255,255,255,0.95)', zIndex: 10,
-      shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.15, shadowRadius: 4, elevation: 3,
+      position: 'absolute',
+      top: 10,
+      left: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: 'rgba(255,255,255,0.95)',
     },
     badgeConPapasTexto: {
-      fontFamily: FUENTES.regular,
-      fontWeight: '700',
-      color: colores.accent,
-      letterSpacing: 0.2,
-      includeFontPadding: false,
+      fontFamily: FUENTES.display,
+      color: '#1A1A1A',
     },
-    favoritoBadgeWrap: { position: 'absolute', top: 8, right: 8, zIndex: 10 },
+    favoritoBadgeWrap: {
+      position: 'absolute',
+      top: 10,
+      right: 10,
+    },
     favoritoBadge: {
       borderRadius: 999,
-      shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.18, shadowRadius: 4, elevation: 3,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 2,
     },
-    productInfo: { flex: 1 },
+    productInfo: {},
     productName: {
       fontFamily: FUENTES.display,
-      fontWeight: '400',
-      marginBottom: 3,
-      includeFontPadding: false,
-      lineHeight: 18,
       letterSpacing: -0.2,
     },
     productDesc: {
       fontFamily: FUENTES.regular,
-      marginBottom: 10,
-      opacity: 0.7,
-      includeFontPadding: false,
+      marginTop: 4,
       lineHeight: 16,
     },
     productFooter: {
-      flexDirection: 'row', justifyContent: 'space-between',
-      alignItems: 'center', gap: 8,
-    },
-    priceBlock: { flexShrink: 1 },
-    productPrice: {
-      fontFamily: FUENTES.display,
-      fontWeight: '700',
-      flexShrink: 0,
-      includeFontPadding: false,
-      lineHeight: 22,
-      letterSpacing: -0.3,
-    },
-    addButton: {
-      justifyContent: 'center', alignItems: 'center', padding: 0,
-      shadowColor: colores.accent,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.30, shadowRadius: 8, elevation: 4,
-    },
-    columnWrapper: { justifyContent: 'space-between', gap: 12 },
-
-    loadingContainer: {
-      flex: 1, paddingHorizontal: 18, paddingTop: 16, gap: 12,
-    },
-    skeletonRow: { flexDirection: 'row', gap: 12 },
-    loadingIndicatorRow: {
-      flexDirection: 'row', alignItems: 'center',
-      justifyContent: 'center', gap: 10, marginTop: 12,
-    },
-    loadingText: {
-      fontFamily: FUENTES.regular,
-      fontWeight: '400', opacity: 0.75,
-      includeFontPadding: false,
-    },
-
-    emptyContainer: { alignItems: 'center' },
-    emptyIconWrap: {
-      width: 72, height: 72, borderRadius: 36,
-      alignItems: 'center', justifyContent: 'center',
-      marginBottom: 16, borderWidth: 1,
-    },
-    emptyText: {
-      fontFamily: FUENTES.display,
-      fontWeight: '400', textAlign: 'center',
-      includeFontPadding: false,
-    },
-    emptySubtext: {
-      fontFamily: FUENTES.regular, textAlign: 'center',
-      marginTop: 8, opacity: 0.75,
-      includeFontPadding: false, lineHeight: 20, maxWidth: 280,
-    },
-
-    modalRoot: {
-      flex: 1,
-      justifyContent: 'flex-end',
-    },
-    modalBackdrop: {
-      position: 'absolute',
-      top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: 'rgba(0,0,0,0.5)',
-    },
-    sheetContainer: {
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      maxHeight: '85%',
-      paddingBottom: 24,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: -4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 20,
-      elevation: 16,
-    },
-    sheetHandleWrapper: {
-      alignItems: 'center',
-      paddingTop: 10,
-      paddingBottom: 4,
-    },
-    sheetHandle: {
-      width: 40,
-      height: 4,
-      borderRadius: 2,
-    },
-    sheetContent: {
-      paddingHorizontal: 20,
-      paddingTop: 8,
-      paddingBottom: 8,
-    },
-    sheetHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 18,
+      marginTop: 10,
     },
-    sheetTitle: {
+    priceBlock: { flex: 1 },
+    productPrice: {
+      fontFamily: FUENTES.display,
+      letterSpacing: -0.3,
+    },
+    addButton: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      justifyContent: 'flex-end',
+    },
+    modalContent: {
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: 20,
+      paddingBottom: 32,
+      gap: 16,
+    },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: 'rgba(0,0,0,0.15)',
+      alignSelf: 'center',
+      marginBottom: 8,
+    },
+    modalTitle: {
       fontFamily: FUENTES.display,
       fontSize: 20,
-      includeFontPadding: false,
+      marginBottom: 4,
     },
-    sheetClear: {
-      fontFamily: FUENTES.display,
-      fontSize: 14,
-      includeFontPadding: false,
-    },
-    sheetSectionTitle: {
-      fontFamily: FUENTES.display,
+    modalSectionTitle: {
+      fontFamily: FUENTES.regular,
       fontSize: 13,
-      marginBottom: 10,
-      letterSpacing: 0.4,
-      textTransform: 'uppercase',
-      includeFontPadding: false,
+      marginTop: 8,
     },
-    chipsRow: {
+    modalOptions: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
     },
-    sheetChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
+    modalOptionChip: {
       paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingVertical: 9,
       borderRadius: 999,
       borderWidth: 1,
-      overflow: 'hidden',
     },
-    sheetChipInner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    sheetChipText: {
+    modalOptionText: {
       fontFamily: FUENTES.display,
       fontSize: 13,
-      includeFontPadding: false,
     },
-    sheetApplyButton: {
-      marginTop: 24,
-      height: 54,
-      borderRadius: 16,
+    modalActions: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 12,
+    },
+    modalActionButton: {
+      flex: 1,
+      paddingVertical: 14,
+      borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: colores.accent,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.35,
-      shadowRadius: 12,
-      elevation: 6,
+      borderWidth: 1,
     },
-    sheetApplyText: {
+    modalActionText: {
       fontFamily: FUENTES.display,
-      fontSize: 16,
-      color: '#FFFFFF',
-      letterSpacing: 0.3,
-      includeFontPadding: false,
+      fontSize: 15,
     },
   });

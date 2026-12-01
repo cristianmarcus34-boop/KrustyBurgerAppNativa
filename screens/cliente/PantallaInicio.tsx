@@ -1,4 +1,4 @@
-﻿// screens/cliente/PantallaInicio.tsx - V15 (Hero portada + carrusel ofertas con auto-scroll)
+﻿// screens/cliente/PantallaInicio.tsx - V16 (Mapeo de categorías para badges)
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import {
   View,
@@ -66,6 +66,19 @@ const springfieldFondo = require('../../assets/imagenes/simpsons/springfieldbann
 // ✅ Constantes para hero portada
 const HERO_ID = '00000000-0000-0000-0000-000000000001';
 const AUTO_SCROLL_MS = 3000;
+
+// ============================================================
+// 🔄 NORMALIZACIÓN DE CATEGORÍAS (DB → App)
+// ============================================================
+const normalizarCategoria = (cat: string): string => {
+  if (!cat) return cat;
+  const c = cat.toLowerCase();
+  if (['hamburguesas', 'hamburguesa', 'burger', 'burgers'].includes(c)) return 'burgers';
+  if (['bebida', 'bebidas'].includes(c)) return 'bebidas';
+  if (['postre', 'postres'].includes(c)) return 'postres';
+  if (['acompañamientos', 'acompañamiento', 'acompanantes', 'extras'].includes(c)) return 'acompanantes';
+  return c;
+};
 
 // ============================================================
 // 🧮 SISTEMA DE TAMAÑOS RESPONSIVE
@@ -764,7 +777,8 @@ export default function PantallaInicio(props: any) {
       }
       const conteo: Record<string, number> = {};
       data?.forEach((item: any) => {
-        conteo[item.categoria] = (conteo[item.categoria] || 0) + 1;
+        const cat = normalizarCategoria(item.categoria);
+        conteo[cat] = (conteo[cat] || 0) + 1;
       });
       setCantidadProductos(conteo);
     } catch (error: any) {
