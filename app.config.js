@@ -41,7 +41,7 @@ module.exports = ({ config }) => {
                 backgroundImage: './assets/android-icon-background.png',
                 monochromeImage: './assets/android-icon-monochrome.png',
             },
-            versionCode: 28,
+            versionCode: 29,
             predictiveBackGestureEnabled: false,
             googleServicesFile: './google-services.json',
             package: 'com.agenciapowa.KrustyBurger',
