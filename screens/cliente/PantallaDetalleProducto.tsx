@@ -1,4 +1,4 @@
-﻿// screens/cliente/PantallaDetalleProducto.tsx - V2 Premium (Rediseño Visual + Tamaños escalados)
+﻿// screens/cliente/PantallaDetalleProducto.tsx - V4 Lujo + Escala Contenida
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import {
   View,
@@ -8,7 +8,6 @@ import {
   Image,
   TouchableOpacity,
   Animated,
-  useWindowDimensions,
   StatusBar,
   Alert,
 } from 'react-native';
@@ -17,7 +16,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { Producto } from '../../lib/tipos';
-import { DISENO } from '../../lib/colores';
+import {
+  DISENO,
+  Shadows,
+  GLASS,
+  useResponsive,
+  getTypographyProporcional,
+} from '../../lib/colores';
 import { FUENTES } from '../../lib/fuentes';
 import { formatearPrecio } from '../../lib/formateador';
 import { tiendaCarrito } from '../../stores/tiendaCarrito';
@@ -25,32 +30,17 @@ import { tiendaFavoritos } from '../../stores/tiendaFavoritos';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 
 // ============================================================
-// 🎯 HOOK RESPONSIVE
+// 📋 ETIQUETAS DE CATEGORÍAS (sin emojis → íconos)
 // ============================================================
-const useResponsive = () => {
-  const { width, height } = useWindowDimensions();
-  const isTablet = width >= 768;
-  const isDesktop = width >= 1024;
-  const isSmallPhone = width < 375;
-
-  const getValor = useCallback((valores: { tablet: any; normal: any; small: any }) => {
-    if (isDesktop || isTablet) return valores.tablet;
-    if (isSmallPhone) return valores.small;
-    return valores.normal;
-  }, [isDesktop, isTablet, isSmallPhone]);
-
-  return { isTablet, isDesktop, isSmallPhone, width, height, getValor };
-};
-
-// ============================================================
-// 📋 ETIQUETAS DE CATEGORÍAS
-// ============================================================
-const CATEGORIAS_ETIQUETAS: Record<string, { label: string; icono: string; color: string }> = {
-  'burgers': { label: 'Hamburguesa', icono: '🍔', color: DISENO.colors.accent },
-  'combos': { label: 'Combo', icono: '🍟', color: DISENO.colors.accentSecondary },
-  'bebidas': { label: 'Bebida', icono: '🥤', color: DISENO.colors.azul },
-  'postres': { label: 'Postre', icono: '🍦', color: DISENO.colors.rosa },
-  'acompanantes': { label: 'Acompañante', icono: '🍿', color: DISENO.colors.verde },
+const CATEGORIAS_ETIQUETAS: Record<
+  string,
+  { label: string; icono: keyof typeof Ionicons.glyphMap; color: string }
+> = {
+  burgers: { label: 'Hamburguesa', icono: 'fast-food', color: DISENO.colors.accent },
+  combos: { label: 'Combo', icono: 'fast-food-outline', color: DISENO.colors.accentSecondary },
+  bebidas: { label: 'Bebida', icono: 'cafe', color: DISENO.colors.azul },
+  postres: { label: 'Postre', icono: 'ice-cream', color: DISENO.colors.rosa },
+  acompanantes: { label: 'Acompañante', icono: 'restaurant', color: DISENO.colors.verde },
 };
 
 // ============================================================
@@ -62,7 +52,7 @@ export default function PantallaDetalleProducto(props: any) {
 
   const { agregarProducto, cantidadTotal } = tiendaCarrito();
   const { idsFavoritos, agregarFavoritoManual, eliminarFavoritoManual } = tiendaFavoritos();
-  const { perfil, sesion } = tiendaAutenticacion();
+  const { perfil } = tiendaAutenticacion();
 
   const producto: Producto = props.route?.params?.producto;
 
@@ -87,7 +77,7 @@ export default function PantallaDetalleProducto(props: any) {
     () =>
       CATEGORIAS_ETIQUETAS[producto?.categoria || ''] || {
         label: 'Producto',
-        icono: '🍔',
+        icono: 'fast-food' as const,
         color: DISENO.colors.accent,
       },
     [producto]
@@ -112,23 +102,35 @@ export default function PantallaDetalleProducto(props: any) {
   }, [producto]);
 
   // ============================================================
-  // ✅ TAMAÑOS ESCALADOS (jerarquía visual pro)
+  // ✅ TAMAÑOS ESCALADOS (escala contenida, más responsive)
   // ============================================================
-  const padding = responsive.getValor({ tablet: 40, normal: 20, small: 16 });
-  const imagenHeight = responsive.getValor({ tablet: 480, normal: 380, small: 300 });
-  const imagenRadius = responsive.getValor({ tablet: 28, normal: 24, small: 20 });
-  const nombreSize = responsive.getValor({ tablet: 34, normal: 30, small: 25 });
-  const precioSize = responsive.getValor({ tablet: 38, normal: 32, small: 26 });
-  const seccionTituloSize = responsive.getValor({ tablet: 20, normal: 17, small: 15 });
-  const cuerpoSize = responsive.getValor({ tablet: 17, normal: 15, small: 14 });
-  const headerTituloSize = responsive.getValor({ tablet: 24, normal: 20, small: 18 });
-  const iconSize = responsive.getValor({ tablet: 24, normal: 21, small: 19 });
-  const iconButtonSize = responsive.getValor({ tablet: 44, normal: 40, small: 36 });
-  const ratingTextSize = responsive.getValor({ tablet: 15, normal: 14, small: 13 });
-  const metaPaddingH = responsive.getValor({ tablet: 12, normal: 10, small: 8 });
-  const metaPaddingV = responsive.getValor({ tablet: 6, normal: 5, small: 4 });
-  const sectionSpacing = responsive.getValor({ tablet: 26, normal: 22, small: 18 });
-  const bottomSpacing = responsive.getValor({ tablet: 160, normal: 145, small: 130 });
+  const padding = responsive.getValor({ tablet: 32, normal: 18, small: 14 });
+  const imagenHeight = responsive.getValor({ tablet: 360, normal: 280, small: 220 });
+  const imagenRadius = responsive.getValor({ tablet: 24, normal: 20, small: 16 });
+  const nombreSize = responsive.getValor({ tablet: 28, normal: 24, small: 21 });
+  const precioSize = responsive.getValor({ tablet: 32, normal: 26, small: 22 });
+  const seccionTituloSize = responsive.getValor({ tablet: 17, normal: 15, small: 13 });
+  const cuerpoSize = responsive.getValor({ tablet: 16, normal: 14, small: 13 });
+  const headerTituloSize = responsive.getValor({ tablet: 19, normal: 17, small: 15 });
+  const iconSize = responsive.getValor({ tablet: 21, normal: 19, small: 17 });
+  const iconButtonSize = responsive.getValor({ tablet: 40, normal: 36, small: 32 });
+  const ratingTextSize = responsive.getValor({ tablet: 13, normal: 12, small: 11 });
+  const metaPaddingH = responsive.getValor({ tablet: 10, normal: 9, small: 7 });
+  const metaPaddingV = responsive.getValor({ tablet: 5, normal: 4, small: 3 });
+  const sectionSpacing = responsive.getValor({ tablet: 22, normal: 18, small: 16 });
+  const bottomSpacing = responsive.getValor({ tablet: 150, normal: 130, small: 120 });
+  const footerButtonHeight = responsive.getValor({ tablet: 58, normal: 52, small: 48 });
+
+  // Tipografía proporcional (lujo)
+  const nombreTypo = getTypographyProporcional(nombreSize, { lineHeightRatio: 1.15 });
+  const descripcionTypo = getTypographyProporcional(cuerpoSize, {
+    lineHeightRatio: 1.55,
+    letterSpacing: 0,
+  });
+  const headerTypo = getTypographyProporcional(headerTituloSize, {
+    lineHeightRatio: 1.2,
+    letterSpacing: 0,
+  });
 
   useEffect(() => {
     Animated.parallel([
@@ -169,18 +171,15 @@ export default function PantallaDetalleProducto(props: any) {
   const handleAgregarAlCarrito = useCallback(() => {
     if (!disponible) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
     agregarProducto(producto, cantidad);
 
     Alert.alert(
-      '🎉 ¡Agregado!',
+      '¡Agregado!',
       `${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'} de ${producto.nombre} al carrito`,
       [
         { text: 'Seguir viendo', style: 'cancel' },
-        {
-          text: 'Ver carrito',
-          onPress: () => props.navigation.navigate('Carrito'),
-        },
+        { text: 'Ver carrito', onPress: () => props.navigation.navigate('Carrito') },
       ]
     );
   }, [cantidad, producto, disponible, agregarProducto, props.navigation]);
@@ -191,21 +190,11 @@ export default function PantallaDetalleProducto(props: any) {
     Haptics.selectionAsync().catch(() => { });
 
     if (!perfil?.id) {
-      Alert.alert(
-        'Iniciá sesión',
-        'Necesitás una cuenta para guardar tus favoritos.',
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Iniciar sesión',
-            onPress: () => props.navigation.navigate('Login'),
-          },
-          {
-            text: 'Registrarme',
-            onPress: () => props.navigation.navigate('Registro'),
-          },
-        ]
-      );
+      Alert.alert('Iniciá sesión', 'Necesitás una cuenta para guardar tus favoritos.', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Iniciar sesión', onPress: () => props.navigation.navigate('Login') },
+        { text: 'Registrarme', onPress: () => props.navigation.navigate('Registro') },
+      ]);
       return;
     }
 
@@ -235,7 +224,7 @@ export default function PantallaDetalleProducto(props: any) {
           end={{ x: 1, y: 1 }}
         />
         <View style={styles.errorIconWrap}>
-          <Ionicons name="fast-food-outline" size={42} color={DISENO.colors.accent} />
+          <Ionicons name="fast-food-outline" size={36} color={DISENO.colors.accent} />
         </View>
         <Text style={[styles.errorText, { fontSize: nombreSize }]}>Producto no encontrado</Text>
         <TouchableOpacity
@@ -261,16 +250,10 @@ export default function PantallaDetalleProducto(props: any) {
         end={{ x: 1, y: 1 }}
       />
 
-      {/* HEADER GRADIENTE CON CURVA ABAJO */}
+      {/* HEADER GRADIENTE */}
       <LinearGradient
         colors={[DISENO.colors.gradientStart, DISENO.colors.gradientEnd]}
-        style={[
-          styles.headerGradiente,
-          {
-            borderBottomLeftRadius: 28,
-            borderBottomRightRadius: 28,
-          },
-        ]}
+        style={styles.headerGradiente}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       />
@@ -280,9 +263,9 @@ export default function PantallaDetalleProducto(props: any) {
         style={[
           styles.header,
           {
-            paddingTop: insets.top + responsive.getValor({ tablet: 20, normal: 12, small: 10 }),
+            paddingTop: insets.top + responsive.getValor({ tablet: 16, normal: 10, small: 8 }),
             paddingHorizontal: padding,
-            paddingBottom: responsive.getValor({ tablet: 16, normal: 12, small: 10 }),
+            paddingBottom: responsive.getValor({ tablet: 12, normal: 10, small: 8 }),
             opacity: fadeAnim,
             transform: [{ translateY: slideUpAnim }],
           },
@@ -295,33 +278,19 @@ export default function PantallaDetalleProducto(props: any) {
           }}
           style={[
             styles.botonHeader,
-            {
-              width: iconButtonSize,
-              height: iconButtonSize,
-              borderRadius: iconButtonSize / 2,
-            },
+            { width: iconButtonSize, height: iconButtonSize, borderRadius: iconButtonSize / 2 },
           ]}
           activeOpacity={0.7}
           hitSlop={8}
         >
-          <Ionicons
-            name="arrow-back"
-            size={iconSize}
-            color={DISENO.colors.surface}
-          />
+          <Ionicons name="arrow-back" size={iconSize} color={DISENO.colors.surface} />
         </TouchableOpacity>
 
         <Text
-          style={[
-            styles.headerTitulo,
-            {
-              fontSize: headerTituloSize,
-              color: DISENO.colors.surface,
-            },
-          ]}
+          style={[styles.headerTitulo, headerTypo, { color: DISENO.colors.surface }]}
           numberOfLines={1}
         >
-          Detalle
+          {producto.nombre}
         </Text>
 
         <View style={styles.headerBotonesDerecha}>
@@ -329,11 +298,7 @@ export default function PantallaDetalleProducto(props: any) {
             onPress={handleToggleFavorito}
             style={[
               styles.botonHeader,
-              {
-                width: iconButtonSize,
-                height: iconButtonSize,
-                borderRadius: iconButtonSize / 2,
-              },
+              { width: iconButtonSize, height: iconButtonSize, borderRadius: iconButtonSize / 2 },
             ]}
             activeOpacity={0.7}
             hitSlop={8}
@@ -349,27 +314,14 @@ export default function PantallaDetalleProducto(props: any) {
             onPress={() => props.navigation.navigate('Carrito')}
             style={[
               styles.botonHeader,
-              {
-                width: iconButtonSize,
-                height: iconButtonSize,
-                borderRadius: iconButtonSize / 2,
-              },
+              { width: iconButtonSize, height: iconButtonSize, borderRadius: iconButtonSize / 2 },
             ]}
             activeOpacity={0.7}
             hitSlop={8}
           >
-            <Ionicons
-              name="cart"
-              size={iconSize}
-              color={DISENO.colors.surface}
-            />
+            <Ionicons name="cart" size={iconSize} color={DISENO.colors.surface} />
             {cantidadTotal() > 0 && (
-              <Animated.View
-                style={[
-                  styles.badgeCarrito,
-                  { transform: [{ scale: badgeScale }] },
-                ]}
-              >
+              <Animated.View style={[styles.badgeCarrito, { transform: [{ scale: badgeScale }] }]}>
                 <Text style={styles.badgeCarritoTexto}>
                   {cantidadTotal() > 99 ? '99+' : cantidadTotal()}
                 </Text>
@@ -383,9 +335,7 @@ export default function PantallaDetalleProducto(props: any) {
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingBottom: insets.bottom + bottomSpacing,
-        }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + bottomSpacing }}
       >
         {/* IMAGEN PRINCIPAL */}
         <Animated.View
@@ -394,7 +344,7 @@ export default function PantallaDetalleProducto(props: any) {
             {
               height: imagenHeight,
               marginHorizontal: padding,
-              marginTop: responsive.getValor({ tablet: 18, normal: 16, small: 12 }),
+              marginTop: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
               borderRadius: imagenRadius,
               transform: [{ scale: imageScale }],
             },
@@ -419,7 +369,8 @@ export default function PantallaDetalleProducto(props: any) {
                 }}
               />
               <LinearGradient
-                colors={['transparent', 'rgba(0,0,0,0.25)']}
+                colors={['transparent', 'rgba(0,0,0,0.55)']}
+                locations={[0.55, 1]}
                 style={StyleSheet.absoluteFill}
                 start={{ x: 0, y: 0.55 }}
                 end={{ x: 0, y: 1 }}
@@ -427,20 +378,12 @@ export default function PantallaDetalleProducto(props: any) {
               />
             </>
           ) : (
-            <View
-              style={[
-                styles.imagenPlaceholder,
-                { backgroundColor: categoriaInfo.color + '15' },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.emojiGrande,
-                  { fontSize: responsive.getValor({ tablet: 100, normal: 80, small: 60 }) },
-                ]}
-              >
-                {categoriaInfo.icono}
-              </Text>
+            <View style={[styles.imagenPlaceholder, { backgroundColor: categoriaInfo.color + '15' }]}>
+              <Ionicons
+                name={categoriaInfo.icono}
+                size={responsive.getValor({ tablet: 80, normal: 64, small: 48 })}
+                color={categoriaInfo.color}
+              />
             </View>
           )}
 
@@ -449,23 +392,23 @@ export default function PantallaDetalleProducto(props: any) {
             style={[
               styles.categoriaBadge,
               {
-                bottom: responsive.getValor({ tablet: 18, normal: 14, small: 12 }),
-                right: responsive.getValor({ tablet: 18, normal: 14, small: 12 }),
-                paddingHorizontal: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
-                paddingVertical: responsive.getValor({ tablet: 8, normal: 7, small: 6 }),
-                borderRadius: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
+                bottom: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
+                right: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
+                paddingHorizontal: responsive.getValor({ tablet: 12, normal: 10, small: 8 }),
+                paddingVertical: responsive.getValor({ tablet: 6, normal: 5, small: 4 }),
+                borderRadius: responsive.getValor({ tablet: 12, normal: 10, small: 8 }),
               },
             ]}
           >
+            <Ionicons name={categoriaInfo.icono} size={ratingTextSize} color={DISENO.colors.text} />
             <Text
               style={[
                 styles.categoriaTextoImagen,
-                {
-                  fontSize: responsive.getValor({ tablet: 15, normal: 13, small: 11 }),
-                },
+                { fontSize: responsive.getValor({ tablet: 13, normal: 12, small: 10 }) },
               ]}
             >
-              {categoriaInfo.icono} {categoriaInfo.label}
+              {' '}
+              {categoriaInfo.label}
             </Text>
           </View>
 
@@ -476,50 +419,27 @@ export default function PantallaDetalleProducto(props: any) {
               style={[
                 styles.badgeNoDisponible,
                 {
-                  top: responsive.getValor({ tablet: 18, normal: 14, small: 12 }),
-                  left: responsive.getValor({ tablet: 18, normal: 14, small: 12 }),
-                  paddingHorizontal: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
-                  paddingVertical: responsive.getValor({ tablet: 7, normal: 6, small: 5 }),
-                  borderRadius: responsive.getValor({ tablet: 12, normal: 10, small: 8 }),
+                  top: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
+                  left: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
+                  paddingHorizontal: responsive.getValor({ tablet: 12, normal: 10, small: 8 }),
+                  paddingVertical: responsive.getValor({ tablet: 6, normal: 5, small: 4 }),
+                  borderRadius: responsive.getValor({ tablet: 10, normal: 8, small: 6 }),
                 },
               ]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             >
-              <Ionicons name="close-circle" size={14} color="#FFF" style={{ marginRight: 5 }} />
+              <Ionicons name="close-circle" size={12} color="#FFF" style={{ marginRight: 4 }} />
               <Text
                 style={[
                   styles.badgeNoDisponibleTexto,
-                  { fontSize: responsive.getValor({ tablet: 13, normal: 11, small: 10 }) },
+                  { fontSize: responsive.getValor({ tablet: 12, normal: 10, small: 9 }) },
                 ]}
               >
                 No disponible
               </Text>
             </LinearGradient>
           )}
-
-          {/* Precio flotante */}
-          <View
-            style={[
-              styles.precioFlotante,
-              {
-                top: responsive.getValor({ tablet: 18, normal: 14, small: 12 }),
-                right: responsive.getValor({ tablet: 18, normal: 14, small: 12 }),
-                paddingHorizontal: responsive.getValor({ tablet: 16, normal: 14, small: 11 }),
-                paddingVertical: responsive.getValor({ tablet: 9, normal: 8, small: 6 }),
-                borderRadius: responsive.getValor({ tablet: 16, normal: 14, small: 12 }),
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.precioFlotanteTexto,
-                { fontSize: responsive.getValor({ tablet: 18, normal: 16, small: 14 }) },
-              ]}
-            >
-              {formatearPrecio(precio)}
-            </Text>
-          </View>
         </Animated.View>
 
         {/* INFO */}
@@ -534,7 +454,7 @@ export default function PantallaDetalleProducto(props: any) {
             },
           ]}
         >
-          <Text style={[styles.nombre, { fontSize: nombreSize, color: DISENO.colors.text }]}>
+          <Text style={[styles.nombre, nombreTypo, { color: DISENO.colors.text }]}>
             {producto.nombre}
           </Text>
 
@@ -543,10 +463,7 @@ export default function PantallaDetalleProducto(props: any) {
             <View
               style={[
                 styles.ratingContainer,
-                {
-                  paddingHorizontal: metaPaddingH,
-                  paddingVertical: metaPaddingV,
-                },
+                { paddingHorizontal: metaPaddingH, paddingVertical: metaPaddingV },
               ]}
             >
               <Ionicons name="star" size={ratingTextSize} color="#FFB800" />
@@ -559,13 +476,14 @@ export default function PantallaDetalleProducto(props: any) {
             <View
               style={[
                 styles.tiempoContainer,
-                {
-                  paddingHorizontal: metaPaddingH,
-                  paddingVertical: metaPaddingV,
-                },
+                { paddingHorizontal: metaPaddingH, paddingVertical: metaPaddingV },
               ]}
             >
-              <Ionicons name="time-outline" size={ratingTextSize} color={DISENO.colors.textSecondary} />
+              <Ionicons
+                name="time-outline"
+                size={ratingTextSize}
+                color={DISENO.colors.textSecondary}
+              />
               <Text style={[styles.tiempoTexto, { fontSize: ratingTextSize }]}>
                 {tiempoPreparacion}
               </Text>
@@ -574,26 +492,21 @@ export default function PantallaDetalleProducto(props: any) {
 
           {/* PRECIO destacado */}
           <View style={styles.precioRow}>
-            <Text
-              style={[
-                styles.precio,
-                { fontSize: precioSize, color: DISENO.colors.accent },
-              ]}
-            >
+            <Text style={[styles.precio, { fontSize: precioSize, color: DISENO.colors.accent }]}>
               {formatearPrecio(precio)}
             </Text>
             <Text style={[styles.precioUnidad, { fontSize: cuerpoSize - 3 }]}> / unidad</Text>
           </View>
 
-          {/* SECCIÓN "INCLUYE" */}
+          {/* SECCIÓN "INCLUYE" — una sola señal visual */}
           {producto.incluye_papas && (
             <View
               style={[
                 styles.incluyeContainer,
                 {
                   marginTop: sectionSpacing - 4,
-                  padding: responsive.getValor({ tablet: 16, normal: 14, small: 12 }),
-                  borderRadius: responsive.getValor({ tablet: 16, normal: 14, small: 12 }),
+                  padding: responsive.getValor({ tablet: 12, normal: 11, small: 10 }),
+                  borderRadius: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
                 },
               ]}
             >
@@ -605,28 +518,10 @@ export default function PantallaDetalleProducto(props: any) {
               />
               <View style={styles.incluyeHeader}>
                 <View style={styles.incluyeIconWrap}>
-                  <Ionicons name="gift" size={ratingTextSize + 1} color="#FFF" />
+                  <Ionicons name="checkmark" size={ratingTextSize} color="#FFF" />
                 </View>
-                <Text
-                  style={[
-                    styles.incluyeTitulo,
-                    { fontSize: cuerpoSize },
-                  ]}
-                >
-                  Incluye en tu pedido
-                </Text>
-              </View>
-              <View style={styles.incluyeItem}>
-                <View style={styles.incluyeCheckWrap}>
-                  <Ionicons name="checkmark" size={ratingTextSize - 2} color="#FFF" />
-                </View>
-                <Text
-                  style={[
-                    styles.incluyeTexto,
-                    { fontSize: cuerpoSize },
-                  ]}
-                >
-                  🍟 Papas fritas
+                <Text style={[styles.incluyeTitulo, { fontSize: cuerpoSize }]}>
+                  Incluye papas fritas
                 </Text>
               </View>
             </View>
@@ -642,23 +537,14 @@ export default function PantallaDetalleProducto(props: any) {
                   {
                     fontSize: seccionTituloSize,
                     color: DISENO.colors.text,
-                    marginBottom: responsive.getValor({ tablet: 10, normal: 8, small: 6 }),
+                    marginBottom: responsive.getValor({ tablet: 8, normal: 6, small: 5 }),
                   },
                 ]}
               >
                 Descripción
               </Text>
             </View>
-            <Text
-              style={[
-                styles.descripcion,
-                {
-                  fontSize: cuerpoSize,
-                  color: DISENO.colors.textSecondary,
-                  lineHeight: cuerpoSize * 1.55,
-                },
-              ]}
-            >
+            <Text style={[styles.descripcion, descripcionTypo, { color: DISENO.colors.textSecondary }]}>
               {producto.descripcion ||
                 'Delicioso producto Krusty preparado con ingredientes frescos y la salsa secreta de la casa que lo hace único. ¡Una experiencia de sabor inolvidable!'}
             </Text>
@@ -672,15 +558,18 @@ export default function PantallaDetalleProducto(props: any) {
           styles.footer,
           {
             paddingHorizontal: padding,
-            paddingBottom:
-              insets.bottom + responsive.getValor({ tablet: 16, normal: 12, small: 10 }),
-            paddingTop: responsive.getValor({ tablet: 12, normal: 10, small: 8 }),
+            paddingBottom: insets.bottom + responsive.getValor({ tablet: 12, normal: 10, small: 8 }),
+            paddingTop: responsive.getValor({ tablet: 10, normal: 8, small: 6 }),
             opacity: fadeAnim,
           },
         ]}
       >
         <LinearGradient
-          colors={[DISENO.colors.surface + '00', DISENO.colors.surface + 'F8', DISENO.colors.surface]}
+          colors={[
+            DISENO.colors.surface + '00',
+            DISENO.colors.surface + 'F8',
+            DISENO.colors.surface,
+          ]}
           style={StyleSheet.absoluteFill}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 1 }}
@@ -692,7 +581,7 @@ export default function PantallaDetalleProducto(props: any) {
               styles.cantidadSelector,
               {
                 borderRadius: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
-                height: iconButtonSize + 8,
+                height: footerButtonHeight,
               },
             ]}
           >
@@ -704,7 +593,7 @@ export default function PantallaDetalleProducto(props: any) {
             >
               <Ionicons
                 name="remove"
-                size={responsive.getValor({ tablet: 20, normal: 18, small: 16 })}
+                size={responsive.getValor({ tablet: 18, normal: 16, small: 14 })}
                 color={cantidad <= 1 ? DISENO.colors.textTertiary : DISENO.colors.text}
               />
             </TouchableOpacity>
@@ -713,7 +602,7 @@ export default function PantallaDetalleProducto(props: any) {
               style={[
                 styles.cantidadTexto,
                 {
-                  fontSize: responsive.getValor({ tablet: 18, normal: 16, small: 14 }),
+                  fontSize: responsive.getValor({ tablet: 16, normal: 15, small: 13 }),
                   transform: [{ scale: cantidadAnim }],
                 },
               ]}
@@ -729,42 +618,37 @@ export default function PantallaDetalleProducto(props: any) {
             >
               <Ionicons
                 name="add"
-                size={responsive.getValor({ tablet: 20, normal: 18, small: 16 })}
+                size={responsive.getValor({ tablet: 18, normal: 16, small: 14 })}
                 color={DISENO.colors.text}
               />
             </TouchableOpacity>
           </View>
 
-          {/* BOTÓN AGREGAR */}
+          {/* BOTÓN AGREGAR — sólido, sin gradiente, precio afuera */}
           <TouchableOpacity
             style={[
               styles.addButton,
               {
                 borderRadius: responsive.getValor({ tablet: 14, normal: 12, small: 10 }),
                 opacity: disponible ? 1 : 0.5,
+                height: footerButtonHeight,
               },
             ]}
             onPress={handleAgregarAlCarrito}
             disabled={!disponible}
             activeOpacity={0.9}
           >
-            <LinearGradient
-              colors={
-                disponible
-                  ? [DISENO.colors.accentSecondary, DISENO.colors.accent]
-                  : [DISENO.colors.grisClaro, DISENO.colors.gris]
-              }
-              style={[styles.addButtonGradient, { height: iconButtonSize + 8 }]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
+            <View
+              style={[
+                styles.addButtonInner,
+                { backgroundColor: disponible ? DISENO.colors.accentSecondary : DISENO.colors.grisClaro },
+              ]}
             >
-              <View style={styles.addButtonIconWrap}>
-                <Ionicons
-                  name={disponible ? 'cart' : 'close-circle'}
-                  size={responsive.getValor({ tablet: 18, normal: 15, small: 13 })}
-                  color={DISENO.colors.text}
-                />
-              </View>
+              <Ionicons
+                name={disponible ? 'cart' : 'close-circle'}
+                size={responsive.getValor({ tablet: 17, normal: 15, small: 13 })}
+                color={DISENO.colors.text}
+              />
               <Text
                 style={[
                   styles.addButtonText,
@@ -773,28 +657,26 @@ export default function PantallaDetalleProducto(props: any) {
                 numberOfLines={1}
                 ellipsizeMode="tail"
               >
-                {disponible ? `Agregar ${cantidad > 1 ? `(${cantidad})` : ''}` : 'No disponible'}
+                {disponible ? 'Agregar al carrito' : 'No disponible'}
               </Text>
-              {disponible && (
-                <View
-                  style={[
-                    styles.priceButton,
-                    { borderRadius: responsive.getValor({ tablet: 10, normal: 8, small: 6 }) },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.priceButtonText,
-                      { fontSize: responsive.getValor({ tablet: 13, normal: 12, small: 11 }) },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {formatearPrecio(precioTotal)}
-                  </Text>
-                </View>
-              )}
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
+        </View>
+
+        {/* Precio total fuera del botón, alineado a la derecha */}
+        <View style={styles.footerTotalRow}>
+          <Text style={[styles.footerTotalLabel, { fontSize: cuerpoSize - 2 }]}>Total</Text>
+          <Text
+            style={[
+              styles.footerTotalValue,
+              {
+                fontSize: responsive.getValor({ tablet: 20, normal: 18, small: 16 }),
+                color: DISENO.colors.text,
+              },
+            ]}
+          >
+            {formatearPrecio(precioTotal)}
+          </Text>
         </View>
       </Animated.View>
     </View>
@@ -810,11 +692,14 @@ const styles = StyleSheet.create({
 
   // ---------- HEADER ----------
   headerGradiente: {
-    position: 'absolute', top: 0, left: 0, right: 0,
-    height: '19%',
-    shadowColor: DISENO.colors.cardShadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1, shadowRadius: 12, elevation: 6,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '16%',
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    ...Shadows.light.md,
   },
   header: {
     flexDirection: 'row',
@@ -825,317 +710,256 @@ const styles = StyleSheet.create({
   botonHeader: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: GLASS.light.background,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    borderColor: GLASS.light.border,
     position: 'relative',
   },
-  headerBotonesDerecha: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
+  headerBotonesDerecha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headerTitulo: {
     fontFamily: FUENTES.display,
     fontWeight: '400',
-    letterSpacing: 0.5,
     flex: 1,
     textAlign: 'center',
+    marginHorizontal: 8,
   },
   badgeCarrito: {
-    position: 'absolute', top: -3, right: -5,
+    position: 'absolute',
+    top: -3,
+    right: -5,
     backgroundColor: DISENO.colors.accentSecondary,
-    borderRadius: 10, minWidth: 18, height: 18, paddingHorizontal: 4,
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: 2, borderColor: DISENO.colors.surface,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: DISENO.colors.surface,
   },
   badgeCarritoTexto: {
-    color: DISENO.colors.text, fontSize: 9, fontWeight: '700', fontFamily: FUENTES.display,
+    color: DISENO.colors.text,
+    fontSize: 9,
+    fontWeight: '700',
+    fontFamily: FUENTES.display,
   },
 
   // ---------- ERROR ----------
   errorIconWrap: {
-    width: 80, height: 80, borderRadius: 40,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: DISENO.colors.accent + '12',
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: 20, borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
+    borderWidth: 1,
     borderColor: DISENO.colors.accent + '25',
   },
   errorText: {
-    fontFamily: FUENTES.display, fontWeight: '400',
-    color: DISENO.colors.text, textAlign: 'center',
+    fontFamily: FUENTES.display,
+    fontWeight: '400',
+    color: DISENO.colors.text,
+    textAlign: 'center',
   },
   botonVolverError: {
-    marginTop: 20, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12,
+    marginTop: 18,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    borderRadius: 12,
     backgroundColor: DISENO.colors.accentSecondary,
-    shadowColor: DISENO.colors.accentSecondary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
+    ...Shadows.light.sm,
   },
   botonVolverErrorText: {
-    fontFamily: FUENTES.display, fontWeight: '400',
-    color: DISENO.colors.text, fontSize: 16,
+    fontFamily: FUENTES.display,
+    fontWeight: '400',
+    color: DISENO.colors.text,
+    fontSize: 15,
   },
 
   // ---------- SCROLL / IMAGEN ----------
   scroll: { flex: 1 },
   imagenContenedor: {
-    width: 'auto', overflow: 'hidden', position: 'relative',
+    width: 'auto',
+    overflow: 'hidden',
+    position: 'relative',
     backgroundColor: DISENO.colors.surfaceHover,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15, shadowRadius: 20, elevation: 8,
+    ...Shadows.light.lg,
   },
   imagen: { width: '100%', height: '100%' },
   imagenSkeleton: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: DISENO.colors.surfaceHover,
-    justifyContent: 'center', alignItems: 'center', zIndex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1,
   },
   imagenSkeletonShimmer: {
-    width: '60%', height: 4, borderRadius: 2, backgroundColor: DISENO.colors.borderLight,
+    width: '60%',
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: DISENO.colors.borderLight,
   },
-  imagenPlaceholder: { width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' },
-  emojiGrande: {},
+  imagenPlaceholder: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 
   categoriaBadge: {
-    position: 'absolute', zIndex: 10,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)',
+    position: 'absolute',
+    zIndex: 10,
+    backgroundColor: GLASS.medium.background,
+    borderWidth: 1,
+    borderColor: GLASS.medium.border,
     flexDirection: 'row',
     alignItems: 'center',
   },
   categoriaTextoImagen: {
-    fontFamily: FUENTES.display, fontWeight: '400',
-    letterSpacing: 0.3, color: DISENO.colors.text,
+    fontFamily: FUENTES.display,
+    fontWeight: '400',
+    color: DISENO.colors.text,
   },
   badgeNoDisponible: {
-    position: 'absolute', zIndex: 10,
-    flexDirection: 'row', alignItems: 'center',
+    position: 'absolute',
+    zIndex: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   badgeNoDisponibleTexto: {
-    fontFamily: FUENTES.regular, color: '#FFF', fontWeight: 'bold',
-  },
-  precioFlotante: {
-    position: 'absolute', zIndex: 10,
-    backgroundColor: DISENO.colors.accent,
-    shadowColor: DISENO.colors.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35, shadowRadius: 8, elevation: 6,
-  },
-  precioFlotanteTexto: {
-    fontFamily: FUENTES.display,
-    fontWeight: '700',
+    fontFamily: FUENTES.regular,
     color: '#FFF',
-    letterSpacing: 0.2,
+    fontWeight: 'bold',
   },
 
   // ---------- INFO ----------
   info: { flex: 1 },
-  nombre: {
-    fontFamily: FUENTES.display,
-    fontWeight: '400',
-    letterSpacing: 0.3,
-    lineHeight: 40,
-  },
+  nombre: { fontFamily: FUENTES.display, fontWeight: '400' },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 12,
+    gap: 8,
+    marginTop: 8,
     flexWrap: 'wrap',
   },
   ratingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: '#FFF6E0',
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#FFE5A8',
   },
-  ratingTexto: {
-    fontFamily: FUENTES.display,
-    fontWeight: '700',
-    color: DISENO.colors.text,
-  },
-  ratingOpiniones: {
-    fontFamily: FUENTES.regular,
-    color: DISENO.colors.textTertiary,
-  },
+  ratingTexto: { fontFamily: FUENTES.display, fontWeight: '700', color: DISENO.colors.text },
+  ratingOpiniones: { fontFamily: FUENTES.regular, color: DISENO.colors.textTertiary },
   dotSeparator: {
-    width: 3, height: 3, borderRadius: 1.5,
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
     backgroundColor: DISENO.colors.textTertiary,
   },
   tiempoContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: DISENO.colors.surfaceHover,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: DISENO.colors.border,
   },
-  tiempoTexto: {
-    fontFamily: FUENTES.regular,
-    color: DISENO.colors.textSecondary,
-  },
-  precioRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginTop: 14,
-  },
-  precio: {
-    fontFamily: FUENTES.display,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-  },
-  precioUnidad: {
-    fontFamily: FUENTES.regular,
-    color: DISENO.colors.textTertiary,
-  },
+  tiempoTexto: { fontFamily: FUENTES.regular, color: DISENO.colors.textSecondary },
+  precioRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 10 },
+  precio: { fontFamily: FUENTES.display, fontWeight: '700', letterSpacing: -0.5 },
+  precioUnidad: { fontFamily: FUENTES.regular, color: DISENO.colors.textTertiary },
 
   // ---------- INCLUYE ----------
   incluyeContainer: {
     backgroundColor: '#FFF',
     borderWidth: 1,
     borderColor: DISENO.colors.verde + '30',
-    gap: 10,
     overflow: 'hidden',
-    shadowColor: DISENO.colors.verde,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.10, shadowRadius: 8, elevation: 2,
+    ...Shadows.light.xs,
   },
-  incluyeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  incluyeHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   incluyeIconWrap: {
-    width: 32, height: 32, borderRadius: 16,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: DISENO.colors.verde,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   incluyeTitulo: {
     fontFamily: FUENTES.display,
     fontWeight: '600',
     color: DISENO.colors.verde,
-    letterSpacing: 0.3,
-  },
-  incluyeItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  incluyeCheckWrap: {
-    width: 24, height: 24, borderRadius: 12,
-    backgroundColor: DISENO.colors.verde,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  incluyeTexto: {
-    fontFamily: FUENTES.regular,
-    color: DISENO.colors.text,
-    fontWeight: '500',
   },
 
   // ---------- DESCRIPCIÓN ----------
   seccion: {},
-  seccionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
+  seccionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   seccionAccent: {
-    width: 4, height: 22, borderRadius: 2,
+    width: 3,
+    height: 18,
+    borderRadius: 2,
     backgroundColor: DISENO.colors.accent,
-    marginRight: 10,
+    marginRight: 8,
   },
-  seccionTitulo: {
-    fontFamily: FUENTES.display,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  descripcion: {
-    fontFamily: FUENTES.regular,
-    opacity: 0.9,
-  },
+  seccionTitulo: { fontFamily: FUENTES.display, fontWeight: '700', letterSpacing: -0.2 },
+  descripcion: { fontFamily: FUENTES.regular, opacity: 0.9 },
 
   // ---------- FOOTER ----------
   footer: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     borderTopWidth: 1,
     borderTopColor: DISENO.colors.border,
-    shadowColor: DISENO.colors.cardShadow,
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 1, shadowRadius: 12, elevation: 12,
     overflow: 'hidden',
+    ...Shadows.light.lg,
   },
-  footerContenido: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  footerContenido: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cantidadSelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: DISENO.colors.border,
-    backgroundColor: DISENO.colors.surface,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05, shadowRadius: 6, elevation: 2,
+    backgroundColor: DISENO.colors.surfaceHover,
   },
-  cantidadBoton: {
-    width: 44,
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  cantidadBoton: { width: 40, height: '100%', justifyContent: 'center', alignItems: 'center' },
   cantidadTexto: {
     fontFamily: FUENTES.display,
     fontWeight: '700',
-    minWidth: 32,
+    minWidth: 28,
     textAlign: 'center',
     color: DISENO.colors.text,
   },
-  addButton: {
+  addButton: { flex: 1, overflow: 'hidden' },
+  addButtonInner: {
     flex: 1,
-    overflow: 'hidden',
-    elevation: 8,
-    shadowColor: DISENO.colors.accent,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4, shadowRadius: 20,
-  },
-  addButtonGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  addButtonIconWrap: {
-    width: 26, height: 26, borderRadius: 13,
-    backgroundColor: 'rgba(0,0,0,0.10)',
-    alignItems: 'center', justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
   },
   addButtonText: {
     fontFamily: FUENTES.display,
     fontWeight: '600',
-    letterSpacing: 0.3,
     color: DISENO.colors.text,
     flexShrink: 1,
   },
-  priceButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    flexShrink: 0,
-    backgroundColor: 'rgba(0,0,0,0.12)',
+  footerTotalRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: 6,
   },
-  priceButtonText: {
-    fontFamily: FUENTES.display,
-    fontWeight: '700',
-    color: DISENO.colors.text,
-    letterSpacing: -0.2,
-  },
+  footerTotalLabel: { fontFamily: FUENTES.regular, color: DISENO.colors.textSecondary },
+  footerTotalValue: { fontFamily: FUENTES.display, fontWeight: '700', letterSpacing: -0.3 },
 });

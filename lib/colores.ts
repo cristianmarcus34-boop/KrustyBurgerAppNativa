@@ -491,3 +491,48 @@ export {
 // Importalos directo:  import { useColores } from '../lib/theme';
 
 export default Colores;
+
+// ============================================================
+// 🖋️ TIPOGRAFÍA PROPORCIONAL (LUJO)
+// ============================================================
+/**
+ * Devuelve fontSize + lineHeight + letterSpacing ya calculados
+ * de forma proporcional. Evita lineHeight fijos que rompen el
+ * ritmo vertical en pantallas chicas/grandes.
+ *
+ * @example
+ *   const estilo = getTypographyProporcional(30, { lineHeightRatio: 1.15 });
+ *   // → { fontSize: 30, lineHeight: 35, letterSpacing: -0.5 }
+ */
+export const getTypographyProporcional = (
+  fontSize: number,
+  opts?: {
+    lineHeightRatio?: number;
+    letterSpacing?: number;
+  }
+) => {
+  const ratio = opts?.lineHeightRatio ?? 1.2;
+  const tracking =
+    opts?.letterSpacing ??
+    (fontSize >= 28 ? -0.5 : fontSize >= 20 ? -0.2 : 0);
+
+  return {
+    fontSize,
+    lineHeight: Math.round(fontSize * ratio),
+    letterSpacing: tracking,
+  };
+};
+
+// ============================================================
+// 🧱 GLASS TOKENS (superficies translúcidas consistentes)
+// ============================================================
+export const GLASS = {
+  light: {
+    background: 'rgba(255,255,255,0.18)',
+    border: 'rgba(255,255,255,0.28)',
+  },
+  medium: {
+    background: 'rgba(255,255,255,0.92)',
+    border: 'rgba(255,255,255,0.50)',
+  },
+};

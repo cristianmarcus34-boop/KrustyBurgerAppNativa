@@ -1,4 +1,4 @@
-﻿// screens/cliente/PantallaPedidos.tsx - V4 (Modo oscuro + Header fijo + Scroll debajo)
+﻿// screens/cliente/PantallaPedidos.tsx - V5 (Lujo + escala legible + tipografía proporcional)
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import {
   View,
@@ -22,6 +22,7 @@ import { tiendaPedidos } from '../../stores/tiendaPedidos';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { useColores, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
+import { Shadows, GLASS, getTypographyProporcional } from '../../lib/colores';
 import { Pedido } from '../../lib/tipos';
 import { formatearPrecio } from '../../lib/formateador';
 import { normalizarEstadoPedido } from '../../lib/estadoPedido';
@@ -50,11 +51,10 @@ const ESTADOS_CONFIG: Record<
 
 const PASOS_TIMELINE = ['pendiente', 'preparando', 'en_camino', 'entregado'];
 
-// Altura base del header (sin insets.top) — se usa para el paddingTop del FlatList
 const HEADER_BASE_HEIGHT = 90;
 
 // ============================================================
-// 🧮 TAMAÑOS RESPONSIVE
+// 🧮 TAMAÑOS RESPONSIVE (escala legible)
 // ============================================================
 interface TamanosPedidos {
   paddingHorizontal: number;
@@ -83,6 +83,7 @@ interface TamanosPedidos {
   timelineHeight: number;
   timelineDotSize: number;
   timelineLineWidth: number;
+  timelineLabelSize: number;
   emptyIconSize: number;
   emptyTextSize: number;
   emptySubtextSize: number;
@@ -100,42 +101,43 @@ const calcularTamanosPedidos = (
   isTablet: boolean,
   isSmallPhone: boolean,
 ): TamanosPedidos => {
-  const paddingHorizontal = isTablet ? 40 : isSmallPhone ? 12 : 16;
-  const headerTopPadding = isTablet ? 20 : isSmallPhone ? 6 : 10;
-  const headerBottomPadding = isTablet ? 16 : isSmallPhone ? 8 : 12;
-  const tituloSize = isTablet ? 26 : isSmallPhone ? 18 : 21;
-  const counterSize = isTablet ? 13 : isSmallPhone ? 11 : 12;
-  const cardPadding = isTablet ? 20 : isSmallPhone ? 12 : 16;
-  const cardRadius = isTablet ? 20 : isSmallPhone ? 14 : 18;
-  const cardMarginBottom = isTablet ? 14 : isSmallPhone ? 10 : 12;
-  const iconContainerSize = isTablet ? 52 : isSmallPhone ? 38 : 44;
-  const iconSize = isTablet ? 26 : isSmallPhone ? 18 : 22;
-  const pedidoIdSize = isTablet ? 16 : isSmallPhone ? 13 : 14;
-  const fechaSize = isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const estadoSize = isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const estadoPaddingH = isTablet ? 12 : isSmallPhone ? 8 : 10;
-  const estadoPaddingV = isTablet ? 6 : isSmallPhone ? 4 : 5;
-  const estadoRadius = isTablet ? 14 : isSmallPhone ? 8 : 10;
-  const totalSize = isTablet ? 22 : isSmallPhone ? 16 : 18;
-  const cantidadItemsSize = isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const verDetalleSize = isTablet ? 13 : isSmallPhone ? 11 : 12;
-  const chevronSize = isTablet ? 20 : isSmallPhone ? 16 : 18;
-  const infoEnvioPadding = isTablet ? 14 : isSmallPhone ? 8 : 10;
-  const infoEnvioRadius = isTablet ? 12 : isSmallPhone ? 8 : 10;
-  const infoEnvioSize = isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const timelineHeight = isTablet ? 40 : isSmallPhone ? 28 : 34;
-  const timelineDotSize = isTablet ? 14 : isSmallPhone ? 10 : 12;
-  const timelineLineWidth = isTablet ? 40 : isSmallPhone ? 24 : 32;
-  const emptyIconSize = isTablet ? 96 : isSmallPhone ? 60 : 78;
-  const emptyTextSize = isTablet ? 20 : isSmallPhone ? 15 : 17;
-  const emptySubtextSize = isTablet ? 14 : isSmallPhone ? 12 : 13;
-  const emptyButtonPaddingH = isTablet ? 28 : isSmallPhone ? 20 : 24;
-  const emptyButtonPaddingV = isTablet ? 14 : isSmallPhone ? 11 : 12;
-  const emptyButtonRadius = isTablet ? 14 : isSmallPhone ? 10 : 12;
-  const emptyButtonTextSize = isTablet ? 16 : isSmallPhone ? 13 : 14;
-  const emptyButtonIconSize = isTablet ? 22 : isSmallPhone ? 18 : 19;
-  const skeletonHeight = isTablet ? 180 : isSmallPhone ? 130 : 150;
-  const skeletonRadius = isTablet ? 20 : isSmallPhone ? 14 : 18;
+  const paddingHorizontal = isTablet ? 40 : isSmallPhone ? 14 : 18;
+  const headerTopPadding = isTablet ? 20 : isSmallPhone ? 8 : 12;
+  const headerBottomPadding = isTablet ? 16 : isSmallPhone ? 10 : 14;
+  const tituloSize = isTablet ? 28 : isSmallPhone ? 20 : 23;
+  const counterSize = isTablet ? 15 : isSmallPhone ? 13 : 14;
+  const cardPadding = isTablet ? 22 : isSmallPhone ? 14 : 18;
+  const cardRadius = isTablet ? 20 : isSmallPhone ? 16 : 18;
+  const cardMarginBottom = isTablet ? 16 : isSmallPhone ? 12 : 14;
+  const iconContainerSize = isTablet ? 56 : isSmallPhone ? 44 : 50;
+  const iconSize = isTablet ? 28 : isSmallPhone ? 22 : 24;
+  const pedidoIdSize = isTablet ? 18 : isSmallPhone ? 15 : 16;
+  const fechaSize = isTablet ? 14 : isSmallPhone ? 12 : 13;
+  const estadoSize = isTablet ? 14 : isSmallPhone ? 12 : 13;
+  const estadoPaddingH = isTablet ? 14 : isSmallPhone ? 10 : 12;
+  const estadoPaddingV = isTablet ? 7 : isSmallPhone ? 5 : 6;
+  const estadoRadius = isTablet ? 16 : isSmallPhone ? 10 : 12;
+  const totalSize = isTablet ? 24 : isSmallPhone ? 19 : 21;
+  const cantidadItemsSize = isTablet ? 14 : isSmallPhone ? 12 : 13;
+  const verDetalleSize = isTablet ? 15 : isSmallPhone ? 13 : 14;
+  const chevronSize = isTablet ? 22 : isSmallPhone ? 18 : 20;
+  const infoEnvioPadding = isTablet ? 16 : isSmallPhone ? 10 : 12;
+  const infoEnvioRadius = isTablet ? 14 : isSmallPhone ? 10 : 12;
+  const infoEnvioSize = isTablet ? 14 : isSmallPhone ? 12 : 13;
+  const timelineHeight = isTablet ? 48 : isSmallPhone ? 36 : 42;
+  const timelineDotSize = isTablet ? 16 : isSmallPhone ? 12 : 14;
+  const timelineLineWidth = isTablet ? 48 : isSmallPhone ? 28 : 38;
+  const timelineLabelSize = isTablet ? 13 : isSmallPhone ? 11 : 12;
+  const emptyIconSize = isTablet ? 110 : isSmallPhone ? 70 : 90;
+  const emptyTextSize = isTablet ? 22 : isSmallPhone ? 17 : 19;
+  const emptySubtextSize = isTablet ? 15 : isSmallPhone ? 13 : 14;
+  const emptyButtonPaddingH = isTablet ? 30 : isSmallPhone ? 22 : 26;
+  const emptyButtonPaddingV = isTablet ? 16 : isSmallPhone ? 12 : 14;
+  const emptyButtonRadius = isTablet ? 16 : isSmallPhone ? 12 : 14;
+  const emptyButtonTextSize = isTablet ? 17 : isSmallPhone ? 14 : 15;
+  const emptyButtonIconSize = isTablet ? 24 : isSmallPhone ? 20 : 21;
+  const skeletonHeight = isTablet ? 200 : isSmallPhone ? 150 : 170;
+  const skeletonRadius = isTablet ? 20 : isSmallPhone ? 16 : 18;
 
   return {
     paddingHorizontal,
@@ -164,6 +166,7 @@ const calcularTamanosPedidos = (
     timelineHeight,
     timelineDotSize,
     timelineLineWidth,
+    timelineLabelSize,
     emptyIconSize,
     emptyTextSize,
     emptySubtextSize,
@@ -229,7 +232,7 @@ const Timeline: React.FC<{
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginTop: 12,
+        marginTop: 14,
         paddingHorizontal: 4,
         height: tamanos.timelineHeight,
       }}
@@ -262,9 +265,9 @@ const Timeline: React.FC<{
               <Text
                 style={{
                   fontFamily: FUENTES.regular,
-                  fontSize: tamanos.fechaSize - 1,
+                  fontSize: tamanos.timelineLabelSize,
                   color: completado ? color : colores.textTertiary,
-                  marginTop: 4,
+                  marginTop: 5,
                   textAlign: 'center',
                   includeFontPadding: false,
                 }}
@@ -284,7 +287,7 @@ const Timeline: React.FC<{
                       ? color
                       : colores.border,
                   marginHorizontal: 2,
-                  marginBottom: tamanos.timelineDotSize + 12,
+                  marginBottom: tamanos.timelineDotSize + 14,
                 }}
               />
             )}
@@ -305,7 +308,6 @@ export default function PantallaPedidos(props: any) {
   const [refrescando, setRefrescando] = useState(false);
   const { width } = useWindowDimensions();
 
-  // ✅ TEMA
   const colores = useColores();
   const estilos = useMemo(() => crearEstilos(colores), [colores]);
 
@@ -320,8 +322,21 @@ export default function PantallaPedidos(props: any) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideUpAnim = useRef(new Animated.Value(30)).current;
 
-  // 🎯 Altura total del header (safe area + header base)
   const headerTotalHeight = insets.top + HEADER_BASE_HEIGHT;
+
+  // Tipografía proporcional (lujo)
+  const tituloTypo = getTypographyProporcional(tamanos.tituloSize, {
+    lineHeightRatio: 1.15,
+    letterSpacing: -0.4,
+  });
+  const pedidoIdTypo = getTypographyProporcional(tamanos.pedidoIdSize, {
+    lineHeightRatio: 1.2,
+    letterSpacing: -0.2,
+  });
+  const totalTypo = getTypographyProporcional(tamanos.totalSize, {
+    lineHeightRatio: 1.15,
+    letterSpacing: -0.3,
+  });
 
   // ============================================================
   // 🔒 GUARD DE SESIÓN
@@ -443,7 +458,8 @@ export default function PantallaPedidos(props: any) {
                     <Text
                       style={[
                         estilos.pedidoId,
-                        { fontSize: tamanos.pedidoIdSize, color: colores.text },
+                        pedidoIdTypo,
+                        { color: colores.text },
                       ]}
                       allowFontScaling={false}
                     >
@@ -509,7 +525,7 @@ export default function PantallaPedidos(props: any) {
                   estilos.detalles,
                   {
                     borderTopColor: colores.border,
-                    marginTop: esCancelado ? 12 : 6,
+                    marginTop: esCancelado ? 14 : 8,
                   },
                 ]}
               >
@@ -517,7 +533,8 @@ export default function PantallaPedidos(props: any) {
                   <Text
                     style={[
                       estilos.total,
-                      { fontSize: tamanos.totalSize, color: colores.accent },
+                      totalTypo,
+                      { color: colores.accent },
                     ]}
                     allowFontScaling={false}
                   >
@@ -572,7 +589,7 @@ export default function PantallaPedidos(props: any) {
                     <View style={estilos.infoEnvioFila}>
                       <Ionicons
                         name="navigate"
-                        size={tamanos.infoEnvioSize + 2}
+                        size={tamanos.infoEnvioSize + 3}
                         color={colores.info}
                       />
                       <Text
@@ -594,7 +611,7 @@ export default function PantallaPedidos(props: any) {
                     <View style={estilos.infoEnvioFila}>
                       <Ionicons
                         name="time-outline"
-                        size={tamanos.infoEnvioSize + 2}
+                        size={tamanos.infoEnvioSize + 3}
                         color={colores.warning}
                       />
                       <Text
@@ -615,7 +632,7 @@ export default function PantallaPedidos(props: any) {
                   <View style={estilos.infoEnvioFila}>
                     <Ionicons
                       name="cash-outline"
-                      size={tamanos.infoEnvioSize + 2}
+                      size={tamanos.infoEnvioSize + 3}
                       color={item.costo_envio && item.costo_envio > 0 ? colores.success : colores.textTertiary}
                     />
                     <Text
@@ -643,7 +660,7 @@ export default function PantallaPedidos(props: any) {
                     <View style={estilos.infoEnvioFila}>
                       <Ionicons
                         name={item.tipo_entrega === 'retiro' ? 'storefront-outline' : 'home-outline'}
-                        size={tamanos.infoEnvioSize + 2}
+                        size={tamanos.infoEnvioSize + 3}
                         color={colores.textSecondary}
                       />
                       <Text
@@ -707,7 +724,7 @@ export default function PantallaPedidos(props: any) {
         end={{ x: 1, y: 1 }}
       />
 
-      {/* 🎯 HEADER FLOTANTE (queda fijo arriba, el scroll pasa por debajo) */}
+      {/* 🎯 HEADER FLOTANTE */}
       <View
         style={{
           position: 'absolute',
@@ -719,7 +736,6 @@ export default function PantallaPedidos(props: any) {
         }}
         pointerEvents="box-none"
       >
-        {/* Gradiente del header */}
         <LinearGradient
           colors={[colores.accent, colores.accentSecondary || colores.accent]}
           style={[
@@ -734,7 +750,6 @@ export default function PantallaPedidos(props: any) {
           end={{ x: 1, y: 1 }}
         />
 
-        {/* Contenido del header (botón + título + contador) */}
         <Animated.View
           style={[
             estilos.header,
@@ -749,7 +764,7 @@ export default function PantallaPedidos(props: any) {
         >
           <View style={estilos.headerLeft}>
             <Text
-              style={[estilos.title, { fontSize: tamanos.tituloSize, color: '#FFF' }]}
+              style={[estilos.title, tituloTypo, { color: '#FFF' }]}
               allowFontScaling={false}
             >
               Mis Pedidos
@@ -759,8 +774,8 @@ export default function PantallaPedidos(props: any) {
             style={[
               estilos.counterPill,
               {
-                paddingHorizontal: tamanos.counterSize + 4,
-                paddingVertical: tamanos.counterSize * 0.4,
+                paddingHorizontal: tamanos.counterSize + 6,
+                paddingVertical: tamanos.counterSize * 0.45,
                 borderRadius: 999,
               },
             ]}
@@ -775,7 +790,7 @@ export default function PantallaPedidos(props: any) {
         </Animated.View>
       </View>
 
-      {/* 🎯 LISTA con paddingTop = altura total del header + extra */}
+      {/* 🎯 LISTA */}
       <View style={{ flex: 1 }}>
         {cargando ? (
           <View
@@ -783,7 +798,7 @@ export default function PantallaPedidos(props: any) {
               estilos.loadingContainer,
               {
                 paddingHorizontal: tamanos.paddingHorizontal,
-                paddingTop: headerTotalHeight + 20, // 🆕 respeta el header fijo
+                paddingTop: headerTotalHeight + 20,
               },
             ]}
           >
@@ -801,7 +816,6 @@ export default function PantallaPedidos(props: any) {
               {
                 paddingHorizontal: tamanos.paddingHorizontal,
                 paddingBottom: insets.bottom + 160,
-                // 🆕 paddingTop = altura del header + extra para que la primer card arranque más abajo
                 paddingTop: headerTotalHeight + (isTablet ? 30 : isSmallPhone ? 20 : 24),
               },
             ]}
@@ -812,7 +826,7 @@ export default function PantallaPedidos(props: any) {
                 onRefresh={manejarRefresh}
                 tintColor={colores.accent}
                 colors={[colores.accent]}
-                progressViewOffset={headerTotalHeight} // 🆕 el spinner aparece debajo del header
+                progressViewOffset={headerTotalHeight}
               />
             }
             removeClippedSubviews={true}
@@ -828,6 +842,9 @@ export default function PantallaPedidos(props: any) {
                   style={[
                     estilos.emptyIconWrap,
                     {
+                      width: tamanos.emptyIconSize,
+                      height: tamanos.emptyIconSize,
+                      borderRadius: tamanos.emptyIconSize / 2,
                       backgroundColor: colores.accent + '10',
                       borderColor: colores.accent + '20',
                     },
@@ -855,7 +872,7 @@ export default function PantallaPedidos(props: any) {
                   ]}
                   allowFontScaling={false}
                 >
-                  Tus pedidos aparecerán acá cuando realices tu primera compra 🍔
+                  Tus pedidos aparecerán acá cuando realices tu primera compra
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
@@ -865,17 +882,20 @@ export default function PantallaPedidos(props: any) {
                   style={[
                     estilos.emptyButton,
                     {
-                      paddingHorizontal: tamanos.emptyButtonPaddingH,
-                      paddingVertical: tamanos.emptyButtonPaddingV,
                       borderRadius: tamanos.emptyButtonRadius,
-                      shadowColor: colores.accent,
                     },
                   ]}
                   activeOpacity={0.9}
                 >
                   <LinearGradient
                     colors={[colores.accent, colores.accentSecondary || colores.accent]}
-                    style={estilos.emptyButtonGradient}
+                    style={[
+                      estilos.emptyButtonGradient,
+                      {
+                        paddingHorizontal: tamanos.emptyButtonPaddingH,
+                        paddingVertical: tamanos.emptyButtonPaddingV,
+                      },
+                    ]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                   >
@@ -909,28 +929,15 @@ export default function PantallaPedidos(props: any) {
 // ============================================================
 const crearEstilos = (colores: PaletaTema) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colores.fondo,
-    },
-    backgroundGradient: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-    },
+    container: { flex: 1, backgroundColor: colores.fondo },
+    backgroundGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
 
     headerGradient: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 12,
-      elevation: 6,
+      ...Shadows.light.lg,
     },
     header: {
       flexDirection: 'row',
@@ -945,17 +952,16 @@ const crearEstilos = (colores: PaletaTema) =>
     },
     title: {
       fontFamily: FUENTES.display,
-      fontWeight: '700',
-      letterSpacing: 0.5,
+      fontWeight: '400',
       includeFontPadding: false,
     },
     counterPill: {
-      backgroundColor: 'rgba(255,255,255,0.25)',
+      backgroundColor: GLASS.light.background,
       borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.35)',
+      borderColor: GLASS.light.border,
       alignItems: 'center',
       justifyContent: 'center',
-      minWidth: 40,
+      minWidth: 44,
     },
     counter: {
       fontFamily: FUENTES.display,
@@ -976,17 +982,11 @@ const crearEstilos = (colores: PaletaTema) =>
       opacity: 0.7,
     },
 
-    list: {
-      flexGrow: 1,
-    },
+    list: { flexGrow: 1 },
 
     card: {
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.06,
-      shadowRadius: 12,
-      elevation: 3,
+      ...Shadows.light.md,
       overflow: 'hidden',
     },
     cardInner: {},
@@ -1005,17 +1005,14 @@ const crearEstilos = (colores: PaletaTema) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
-    pedidoTexto: {
-      flex: 1,
-    },
+    pedidoTexto: { flex: 1 },
     pedidoId: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      letterSpacing: 0.2,
     },
     fecha: {
       fontFamily: FUENTES.regular,
-      marginTop: 2,
+      marginTop: 3,
       opacity: 0.7,
     },
     estado: {
@@ -1034,16 +1031,15 @@ const crearEstilos = (colores: PaletaTema) =>
       justifyContent: 'space-between',
       alignItems: 'center',
       borderTopWidth: 1,
-      paddingTop: 12,
+      paddingTop: 14,
     },
     total: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      letterSpacing: -0.3,
     },
     cantidadItems: {
       fontFamily: FUENTES.regular,
-      marginTop: 2,
+      marginTop: 3,
       opacity: 0.7,
     },
     accion: {
@@ -1058,7 +1054,7 @@ const crearEstilos = (colores: PaletaTema) =>
 
     infoEnvioContainer: {
       borderWidth: 1,
-      gap: 6,
+      gap: 8,
     },
     infoEnvioFila: {
       flexDirection: 'row',
@@ -1078,9 +1074,6 @@ const crearEstilos = (colores: PaletaTema) =>
       paddingHorizontal: 20,
     },
     emptyIconWrap: {
-      width: 130,
-      height: 130,
-      borderRadius: 65,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 20,
@@ -1104,10 +1097,7 @@ const crearEstilos = (colores: PaletaTema) =>
     emptyButton: {
       marginTop: 24,
       overflow: 'hidden',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.3,
-      shadowRadius: 14,
-      elevation: 6,
+      ...Shadows.light.lg,
     },
     emptyButtonGradient: {
       flexDirection: 'row',

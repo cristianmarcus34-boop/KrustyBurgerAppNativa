@@ -1,4 +1,4 @@
-﻿// screens/cliente/PantallaSeguimiento.tsx - V4 (Modo oscuro + Contacto al Repartidor)
+﻿// screens/cliente/PantallaSeguimiento.tsx - V5 (Lujo + header respirado + textos legibles)
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import {
   View,
@@ -28,7 +28,7 @@ import Animated2, { FadeInDown, FadeIn } from 'react-native-reanimated';
 
 import { supabase } from '../../lib/supabase';
 import { Pedido } from '../../lib/tipos';
-import { useResponsive } from '../../lib/colores';
+import { useResponsive, Shadows, GLASS, getTypographyProporcional } from '../../lib/colores';
 import { useColores, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
@@ -110,7 +110,7 @@ const normalizarTelefonoAR = (tel: string): string => {
 };
 
 // ============================================================
-// 🎨 COLORES DE ESTADOS (semánticos, funcionan en ambos temas)
+// 🎨 COLORES DE ESTADOS
 // ============================================================
 const ESTADO_COLORES: Record<string, string> = {
   pendiente: '#FF9800',
@@ -137,7 +137,6 @@ export default function PantallaSeguimiento(props: any) {
   const responsive = useResponsive();
   const { width } = useWindowDimensions();
 
-  // ✅ TEMA
   const colores = useColores();
   const estilos = useMemo(() => crearEstilos(colores), [colores]);
 
@@ -186,19 +185,47 @@ export default function PantallaSeguimiento(props: any) {
   const isSmallPhone = responsive.isSmallPhone;
   const padding = responsive.getEspaciado('LG');
 
-  const mapaHeight = responsive.getValor({ tablet: 350, normal: 250, small: 200 });
-  const tituloSize = responsive.getValor({ tablet: 24, normal: 20, small: 17 });
-  const estadoTextSize = responsive.getValor({ tablet: 22, normal: 18, small: 16 });
+  // 📐 Escala general (header + mapa + contenedores)
+  const mapaHeight = responsive.getValor({ tablet: 360, normal: 260, small: 210 });
+  const tituloSize = responsive.getValor({ tablet: 26, normal: 22, small: 19 });
+  const estadoTextSize = responsive.getValor({ tablet: 24, normal: 20, small: 18 });
   const marcadorCasaSize = responsive.getValor({ tablet: 68, normal: 60, small: 54 });
   const marcadorRepartidorSize = responsive.getValor({ tablet: 76, normal: 68, small: 62 });
+  const headerExtraHeight = responsive.getValor({ tablet: 120, normal: 106, small: 96 });
+
+  // 📐 Tipografía chica (la que se veía "muy chica")
+  const headerSubtitleSize = responsive.getValor({ tablet: 14, normal: 13, small: 12 });
+  const pedidoIdSize = responsive.getValor({ tablet: 14, normal: 13, small: 12 });
+  const infoLabelSize = responsive.getValor({ tablet: 14, normal: 13, small: 12 });
+  const infoValorSize = responsive.getValor({ tablet: 14, normal: 13, small: 12 });
+  const infoTituloSize = responsive.getValor({ tablet: 17, normal: 15, small: 14 });
+  const resumenTituloSize = responsive.getValor({ tablet: 15, normal: 14, small: 13 });
+  const resumenLabelSize = responsive.getValor({ tablet: 14, normal: 13, small: 12 });
+  const resumenTotalLabelSize = responsive.getValor({ tablet: 17, normal: 15, small: 14 });
+  const resumenTotalValueSize = responsive.getValor({ tablet: 19, normal: 17, small: 15 });
+  const timelineLabelSize = responsive.getValor({ tablet: 16, normal: 14, small: 13 });
+  const timelineAhoraSize = responsive.getValor({ tablet: 13, normal: 12, small: 11 });
+  const mapInfoTextSize = responsive.getValor({ tablet: 15, normal: 13, small: 12 });
+  const routeLegendTextSize = responsive.getValor({ tablet: 13, normal: 12, small: 11 });
+  const routeStatusTextSize = responsive.getValor({ tablet: 13, normal: 12, small: 11 });
+  const repartidorNombreSize = responsive.getValor({ tablet: 17, normal: 15, small: 14 });
+  const repartidorEstadoSize = responsive.getValor({ tablet: 14, normal: 12, small: 11 });
+  const productoNombreSize = responsive.getValor({ tablet: 14, normal: 13, small: 12 });
+  const productoPrecioSize = responsive.getValor({ tablet: 14, normal: 13, small: 12 });
+  const productoQtySize = responsive.getValor({ tablet: 13, normal: 12, small: 11 });
+  const botonTicketTextoSize = responsive.getValor({ tablet: 15, normal: 14, small: 13 });
 
   const contactoSheetRadius = isTablet ? 28 : isSmallPhone ? 20 : 24;
-  const contactoItemHeight = isTablet ? 72 : isSmallPhone ? 56 : 64;
-  const contactoIconSize = isTablet ? 26 : isSmallPhone ? 20 : 22;
+  const contactoItemHeight = isTablet ? 76 : isSmallPhone ? 60 : 68;
+  const contactoIconSize = isTablet ? 26 : isSmallPhone ? 21 : 23;
   const contactoTitleSize = isTablet ? 16 : isSmallPhone ? 14 : 15;
-  const contactoSubtitleSize = isTablet ? 13 : isSmallPhone ? 11 : 12;
+  const contactoSubtitleSize = isTablet ? 14 : isSmallPhone ? 12 : 13;
   const contactoHeaderSize = isTablet ? 20 : isSmallPhone ? 16 : 18;
   const contactoPadding = isTablet ? 24 : isSmallPhone ? 16 : 20;
+
+  // Tipografía proporcional
+  const tituloTypo = getTypographyProporcional(tituloSize, { lineHeightRatio: 1.15, letterSpacing: -0.3 });
+  const estadoActualTypo = getTypographyProporcional(estadoTextSize, { lineHeightRatio: 1.2, letterSpacing: -0.2 });
 
   // ============================================================
   // 🔒 GUARD DE SESIÓN
@@ -622,7 +649,7 @@ export default function PantallaSeguimiento(props: any) {
   };
 
   // ============================================================
-  // ✅ GENERAR TICKET
+  // ✅ GENERAR TICKET (lógica intacta)
   // ============================================================
   const generarTicketHTML = () => {
     const items = pedido?.items_json || [];
@@ -967,13 +994,13 @@ export default function PantallaSeguimiento(props: any) {
           />
         }
       >
-        {/* ✅ HEADER CON CURVA */}
+        {/* ✅ HEADER CON MÁS ALTO Y TÍTULO CON AIRE */}
         <LinearGradient
           colors={[colores.accent, colores.accentSecondary]}
           style={[
             estilos.headerGradient,
             {
-              height: insets.top + (isTablet ? 100 : 80),
+              height: insets.top + headerExtraHeight,
               borderBottomLeftRadius: 28,
               borderBottomRightRadius: 28,
             },
@@ -987,8 +1014,8 @@ export default function PantallaSeguimiento(props: any) {
             estilos.header,
             {
               paddingHorizontal: padding,
-              paddingTop: insets.top + (isTablet ? 20 : 10),
-              paddingBottom: isTablet ? 16 : 10,
+              paddingTop: insets.top + (isTablet ? 28 : 24),
+              paddingBottom: isTablet ? 26 : 22,
               opacity: fadeAnim,
               transform: [{ translateY: slideUpAnim }],
             },
@@ -1007,10 +1034,13 @@ export default function PantallaSeguimiento(props: any) {
           </TouchableOpacity>
 
           <View style={estilos.headerTitleBlock}>
-            <Text style={[estilos.title, { fontSize: tituloSize, color: '#FFF' }]} allowFontScaling={false}>
+            <Text style={[estilos.title, tituloTypo, { color: '#FFF' }]} allowFontScaling={false}>
               Seguimiento
             </Text>
-            <Text style={estilos.headerSubtitle} allowFontScaling={false}>
+            <Text
+              style={[estilos.headerSubtitle, { fontSize: headerSubtitleSize }]}
+              allowFontScaling={false}
+            >
               Pedido #{pedido.id}
             </Text>
           </View>
@@ -1120,20 +1150,20 @@ export default function PantallaSeguimiento(props: any) {
           <View style={estilos.routeLegend}>
             <View style={estilos.routeLegendItem}>
               <View style={[estilos.routeLegendLine, estilos.suggestedRouteLine]} />
-              <Text style={[estilos.routeLegendText, { color: colores.textSecondary }]} allowFontScaling={false}>
+              <Text style={[estilos.routeLegendText, { fontSize: routeLegendTextSize, color: colores.textSecondary }]} allowFontScaling={false}>
                 {rutaPuntos.length > 2 ? 'Ruta sugerida' : 'Referencia'}
               </Text>
             </View>
             <View style={estilos.routeLegendItem}>
               <View style={[estilos.routeLegendLine, { backgroundColor: colores.accent }]} />
-              <Text style={[estilos.routeLegendText, { color: colores.textSecondary }]} allowFontScaling={false}>
+              <Text style={[estilos.routeLegendText, { fontSize: routeLegendTextSize, color: colores.textSecondary }]} allowFontScaling={false}>
                 Recorrido real
               </Text>
             </View>
           </View>
 
           {rutaRecorrida.length < 2 && pedido?.estado === 'en_camino' && (
-            <Text style={[estilos.routeStatus, { color: colores.textSecondary }]} allowFontScaling={false}>
+            <Text style={[estilos.routeStatus, { fontSize: routeStatusTextSize, color: colores.textSecondary }]} allowFontScaling={false}>
               Actualizando el recorrido del repartidor…
             </Text>
           )}
@@ -1143,7 +1173,7 @@ export default function PantallaSeguimiento(props: any) {
               <View style={[estilos.mapInfoIconWrap, { backgroundColor: colores.accent + '12' }]}>
                 <Ionicons name="navigate" size={isTablet ? 18 : 15} color={colores.accent} />
               </View>
-              <Text style={[estilos.mapInfoText, { fontSize: isTablet ? 14 : 12, color: colores.text }]} allowFontScaling={false}>
+              <Text style={[estilos.mapInfoText, { fontSize: mapInfoTextSize, color: colores.text }]} allowFontScaling={false}>
                 {distancia.toFixed(1)} km
               </Text>
             </View>
@@ -1152,7 +1182,7 @@ export default function PantallaSeguimiento(props: any) {
               <View style={[estilos.mapInfoIconWrap, { backgroundColor: colores.warning + '15' }]}>
                 <Ionicons name="time" size={isTablet ? 18 : 15} color={colores.warning} />
               </View>
-              <Text style={[estilos.mapInfoText, { fontSize: isTablet ? 14 : 12, color: colores.text }]} allowFontScaling={false}>
+              <Text style={[estilos.mapInfoText, { fontSize: mapInfoTextSize, color: colores.text }]} allowFontScaling={false}>
                 {tiempoEstimado}
               </Text>
             </View>
@@ -1177,7 +1207,7 @@ export default function PantallaSeguimiento(props: any) {
                 style={[
                   estilos.mapInfoText,
                   {
-                    fontSize: isTablet ? 14 : 12,
+                    fontSize: mapInfoTextSize,
                     color: envioGratis ? colores.success : colores.text,
                   },
                 ]}
@@ -1189,7 +1219,7 @@ export default function PantallaSeguimiento(props: any) {
           </View>
         </Animated.View>
 
-        {/* ✅ REPARTIDOR INFO CON BOTÓN DE CONTACTO */}
+        {/* ✅ REPARTIDOR INFO */}
         {estadoActual === 'en_camino' && pedido.encabezado_repartidor && (
           <Animated.View
             style={[
@@ -1221,7 +1251,7 @@ export default function PantallaSeguimiento(props: any) {
             </View>
             <View style={{ flex: 1 }}>
               <Text
-                style={[estilos.repartidorNombre, { fontSize: isTablet ? 16 : 14, color: colores.text }]}
+                style={[estilos.repartidorNombre, { fontSize: repartidorNombreSize, color: colores.text }]}
                 allowFontScaling={false}
               >
                 {pedido.encabezado_repartidor}
@@ -1229,7 +1259,7 @@ export default function PantallaSeguimiento(props: any) {
               <View style={estilos.repartidorEstadoRow}>
                 <View style={[estilos.repartidorLiveDot, { backgroundColor: colores.success }]} />
                 <Text
-                  style={[estilos.repartidorEstado, { fontSize: isTablet ? 13 : 11, color: colores.accent }]}
+                  style={[estilos.repartidorEstado, { fontSize: repartidorEstadoSize, color: colores.accent }]}
                   allowFontScaling={false}
                 >
                   Tu pedido está en camino
@@ -1309,16 +1339,17 @@ export default function PantallaSeguimiento(props: any) {
           <Text
             style={[
               estilos.estadoActualText,
-              {
-                fontSize: estadoTextSize,
-                color: estadoColor(estadoActual),
-              },
+              estadoActualTypo,
+              { color: estadoColor(estadoActual) },
             ]}
             allowFontScaling={false}
           >
             {estados[indiceActual]?.label || estadoActual}
           </Text>
-          <Text style={[estilos.pedidoId, { fontSize: isTablet ? 13 : 11, color: colores.textSecondary }]} allowFontScaling={false}>
+          <Text
+            style={[estilos.pedidoId, { fontSize: pedidoIdSize, color: colores.textSecondary }]}
+            allowFontScaling={false}
+          >
             Pedido #{pedido.id}
           </Text>
         </Animated.View>
@@ -1369,7 +1400,7 @@ export default function PantallaSeguimiento(props: any) {
                         estilos.timelineBarra,
                         {
                           backgroundColor: completado ? color : colores.border,
-                          height: isTablet ? 50 : 32,
+                          height: isTablet ? 50 : 34,
                         },
                       ]}
                     />
@@ -1380,7 +1411,7 @@ export default function PantallaSeguimiento(props: any) {
                     style={[
                       estilos.timelineLabel,
                       {
-                        fontSize: isTablet ? 15 : 13,
+                        fontSize: timelineLabelSize,
                         color: completado ? colores.text : colores.textTertiary,
                       },
                       actual && estilos.timelineLabelActual,
@@ -1393,7 +1424,7 @@ export default function PantallaSeguimiento(props: any) {
                     <View style={estilos.timelineAhoraRow}>
                       <View style={[estilos.timelineAhoraDot, { backgroundColor: color }]} />
                       <Text
-                        style={[estilos.timelineAhora, { fontSize: isTablet ? 12 : 10, color: colores.accent }]}
+                        style={[estilos.timelineAhora, { fontSize: timelineAhoraSize, color: colores.accent }]}
                         allowFontScaling={false}
                       >
                         Ahora
@@ -1423,15 +1454,15 @@ export default function PantallaSeguimiento(props: any) {
         >
           <View style={estilos.infoSectionHeader}>
             <View style={[estilos.infoSectionAccent, { backgroundColor: colores.accent }]} />
-            <Text style={[estilos.infoTitulo, { fontSize: isTablet ? 16 : 14, color: colores.text }]} allowFontScaling={false}>
+            <Text style={[estilos.infoTitulo, { fontSize: infoTituloSize, color: colores.text }]} allowFontScaling={false}>
               Detalles del Pedido
             </Text>
           </View>
 
           <View style={estilos.infoFila}>
             <View style={estilos.infoFilaLeft}>
-              <Ionicons name="location-outline" size={isTablet ? 15 : 13} color={colores.info} />
-              <Text style={[estilos.infoLabel, { fontSize: isTablet ? 13 : 11, color: colores.textSecondary }]} allowFontScaling={false}>
+              <Ionicons name="location-outline" size={isTablet ? 15 : 14} color={colores.info} />
+              <Text style={[estilos.infoLabel, { fontSize: infoLabelSize, color: colores.textSecondary }]} allowFontScaling={false}>
                 Dirección
               </Text>
             </View>
@@ -1439,7 +1470,7 @@ export default function PantallaSeguimiento(props: any) {
               style={[
                 estilos.infoValor,
                 {
-                  fontSize: isTablet ? 13 : 12,
+                  fontSize: infoValorSize,
                   flex: 1,
                   textAlign: 'right',
                   color: colores.text,
@@ -1461,9 +1492,9 @@ export default function PantallaSeguimiento(props: any) {
             >
               <View style={estilos.infoFilaInner}>
                 <View style={estilos.infoFilaLeft}>
-                  <Ionicons name="bicycle-outline" size={isTablet ? 15 : 13} color={colores.accent} />
+                  <Ionicons name="bicycle-outline" size={isTablet ? 15 : 14} color={colores.accent} />
                   <Text
-                    style={[estilos.infoLabel, { fontSize: isTablet ? 13 : 11, color: colores.textSecondary }]}
+                    style={[estilos.infoLabel, { fontSize: infoLabelSize, color: colores.textSecondary }]}
                     allowFontScaling={false}
                   >
                     Tu repartidor
@@ -1474,7 +1505,7 @@ export default function PantallaSeguimiento(props: any) {
                     style={[
                       estilos.infoValor,
                       {
-                        fontSize: isTablet ? 13 : 12,
+                        fontSize: infoValorSize,
                         color: colores.accent,
                         marginRight: 8,
                       },
@@ -1484,10 +1515,10 @@ export default function PantallaSeguimiento(props: any) {
                     {pedido.encabezado_repartidor}
                   </Text>
                   <View style={estilos.telefonoIconosWrap}>
-                    <Ionicons name="call" size={isTablet ? 13 : 11} color={colores.accent} />
+                    <Ionicons name="call" size={isTablet ? 13 : 12} color={colores.accent} />
                     <Ionicons
                       name="logo-whatsapp"
-                      size={isTablet ? 14 : 12}
+                      size={isTablet ? 14 : 13}
                       color="#25D366"
                       style={{ marginLeft: 4 }}
                     />
@@ -1500,9 +1531,9 @@ export default function PantallaSeguimiento(props: any) {
           {esAdministrador && pedido.telefono && (
             <View style={estilos.infoFila}>
               <View style={estilos.infoFilaLeft}>
-                <Ionicons name="call-outline" size={isTablet ? 15 : 13} color={colores.accent} />
+                <Ionicons name="call-outline" size={isTablet ? 15 : 14} color={colores.accent} />
                 <Text
-                  style={[estilos.infoLabel, { fontSize: isTablet ? 13 : 11, color: colores.textSecondary }]}
+                  style={[estilos.infoLabel, { fontSize: infoLabelSize, color: colores.textSecondary }]}
                   allowFontScaling={false}
                 >
                   Teléfono
@@ -1511,7 +1542,7 @@ export default function PantallaSeguimiento(props: any) {
               <Text
                 style={[
                   estilos.infoValor,
-                  { fontSize: isTablet ? 13 : 12, color: colores.accent },
+                  { fontSize: infoValorSize, color: colores.accent },
                 ]}
                 allowFontScaling={false}
               >
@@ -1522,15 +1553,15 @@ export default function PantallaSeguimiento(props: any) {
 
           <View style={estilos.infoFila}>
             <View style={estilos.infoFilaLeft}>
-              <Ionicons name="ribbon-outline" size={isTablet ? 15 : 13} color={colores.accentSecondary} />
-              <Text style={[estilos.infoLabel, { fontSize: isTablet ? 13 : 11, color: colores.textSecondary }]} allowFontScaling={false}>
+              <Ionicons name="ribbon-outline" size={isTablet ? 15 : 14} color={colores.accentSecondary} />
+              <Text style={[estilos.infoLabel, { fontSize: infoLabelSize, color: colores.textSecondary }]} allowFontScaling={false}>
                 Nivel
               </Text>
             </View>
             <Text
               style={[
                 estilos.infoValor,
-                { fontSize: isTablet ? 13 : 12, color: colores.accent },
+                { fontSize: infoValorSize, color: colores.accent },
               ]}
               allowFontScaling={false}
             >
@@ -1540,12 +1571,12 @@ export default function PantallaSeguimiento(props: any) {
 
           <View style={estilos.infoFila}>
             <View style={estilos.infoFilaLeft}>
-              <Ionicons name="card-outline" size={isTablet ? 15 : 13} color={colores.textSecondary} />
-              <Text style={[estilos.infoLabel, { fontSize: isTablet ? 13 : 11, color: colores.textSecondary }]} allowFontScaling={false}>
+              <Ionicons name="card-outline" size={isTablet ? 15 : 14} color={colores.textSecondary} />
+              <Text style={[estilos.infoLabel, { fontSize: infoLabelSize, color: colores.textSecondary }]} allowFontScaling={false}>
                 Pago
               </Text>
             </View>
-            <Text style={[estilos.infoValor, { fontSize: isTablet ? 13 : 12, color: colores.text }]} allowFontScaling={false}>
+            <Text style={[estilos.infoValor, { fontSize: infoValorSize, color: colores.text }]} allowFontScaling={false}>
               {metodoPago === 'efectivo' ? 'Efectivo' : metodoPago || 'Efectivo'}
             </Text>
           </View>
@@ -1553,17 +1584,17 @@ export default function PantallaSeguimiento(props: any) {
           {/* RESUMEN DE PRECIOS */}
           <View style={[estilos.resumenContainer, { borderTopColor: colores.border }]}>
             <View style={estilos.resumenHeader}>
-              <Ionicons name="receipt-outline" size={isTablet ? 15 : 13} color={colores.text} />
-              <Text style={[estilos.resumenTitulo, { fontSize: isTablet ? 14 : 13, color: colores.text }]} allowFontScaling={false}>
+              <Ionicons name="receipt-outline" size={isTablet ? 15 : 14} color={colores.text} />
+              <Text style={[estilos.resumenTitulo, { fontSize: resumenTituloSize, color: colores.text }]} allowFontScaling={false}>
                 Resumen de precios
               </Text>
             </View>
 
             <View style={estilos.resumenFila}>
-              <Text style={[estilos.resumenLabel, { fontSize: isTablet ? 13 : 12, color: colores.textSecondary }]} allowFontScaling={false}>
+              <Text style={[estilos.resumenLabel, { fontSize: resumenLabelSize, color: colores.textSecondary }]} allowFontScaling={false}>
                 Subtotal
               </Text>
-              <Text style={[estilos.resumenValor, { fontSize: isTablet ? 13 : 12, color: colores.text }]} allowFontScaling={false}>
+              <Text style={[estilos.resumenValor, { fontSize: resumenLabelSize, color: colores.text }]} allowFontScaling={false}>
                 {formatearPrecio(subtotal)}
               </Text>
             </View>
@@ -1571,13 +1602,13 @@ export default function PantallaSeguimiento(props: any) {
             {descuentoNivel > 0 && (
               <View style={[estilos.resumenFila, estilos.resumenDescuento, { backgroundColor: colores.success + '08' }]}>
                 <Text
-                  style={[estilos.resumenLabel, { fontSize: isTablet ? 13 : 12, color: colores.accent }]}
+                  style={[estilos.resumenLabel, { fontSize: resumenLabelSize, color: colores.accent }]}
                   allowFontScaling={false}
                 >
                   Descuento {nivelCliente} ({Math.round((descuentoNivel / subtotal) * 100)}%)
                 </Text>
                 <Text
-                  style={[estilos.resumenValor, { fontSize: isTablet ? 13 : 12, color: colores.success }]}
+                  style={[estilos.resumenValor, { fontSize: resumenLabelSize, color: colores.success }]}
                   allowFontScaling={false}
                 >
                   -{formatearPrecio(descuentoNivel)}
@@ -1588,13 +1619,13 @@ export default function PantallaSeguimiento(props: any) {
             {descuentoCupon > 0 && (
               <View style={[estilos.resumenFila, estilos.resumenDescuento, { backgroundColor: colores.success + '08' }]}>
                 <Text
-                  style={[estilos.resumenLabel, { fontSize: isTablet ? 13 : 12, color: colores.success }]}
+                  style={[estilos.resumenLabel, { fontSize: resumenLabelSize, color: colores.success }]}
                   allowFontScaling={false}
                 >
                   Descuento cupón
                 </Text>
                 <Text
-                  style={[estilos.resumenValor, { fontSize: isTablet ? 13 : 12, color: colores.success }]}
+                  style={[estilos.resumenValor, { fontSize: resumenLabelSize, color: colores.success }]}
                   allowFontScaling={false}
                 >
                   -{formatearPrecio(descuentoCupon)}
@@ -1607,14 +1638,14 @@ export default function PantallaSeguimiento(props: any) {
                 <Text
                   style={[
                     estilos.resumenLabel,
-                    { fontSize: isTablet ? 13 : 12, color: colores.accentSecondary },
+                    { fontSize: resumenLabelSize, color: colores.accentSecondary },
                   ]}
                   allowFontScaling={false}
                 >
                   Descuento por puntos
                 </Text>
                 <Text
-                  style={[estilos.resumenValor, { fontSize: isTablet ? 13 : 12, color: colores.success }]}
+                  style={[estilos.resumenValor, { fontSize: resumenLabelSize, color: colores.success }]}
                   allowFontScaling={false}
                 >
                   -{formatearPrecio(descuentoPuntos)}
@@ -1623,14 +1654,14 @@ export default function PantallaSeguimiento(props: any) {
             )}
 
             <View style={estilos.resumenFila}>
-              <Text style={[estilos.resumenLabel, { fontSize: isTablet ? 13 : 12, color: colores.textSecondary }]} allowFontScaling={false}>
+              <Text style={[estilos.resumenLabel, { fontSize: resumenLabelSize, color: colores.textSecondary }]} allowFontScaling={false}>
                 {envioGratis ? 'Envío (gratis)' : 'Envío'}
               </Text>
               <Text
                 style={[
                   estilos.resumenValor,
                   {
-                    fontSize: isTablet ? 13 : 12,
+                    fontSize: resumenLabelSize,
                     color: envioGratis ? colores.success : colores.text,
                   },
                 ]}
@@ -1642,13 +1673,13 @@ export default function PantallaSeguimiento(props: any) {
 
             <View style={[estilos.resumenFila, estilos.resumenTotal, { borderTopColor: colores.border }]}>
               <Text
-                style={[estilos.resumenTotalLabel, { fontSize: isTablet ? 16 : 14, color: colores.text }]}
+                style={[estilos.resumenTotalLabel, { fontSize: resumenTotalLabelSize, color: colores.text }]}
                 allowFontScaling={false}
               >
                 Total
               </Text>
               <Text
-                style={[estilos.resumenTotalValor, { fontSize: isTablet ? 18 : 16, color: colores.accent }]}
+                style={[estilos.resumenTotalValor, { fontSize: resumenTotalValueSize, color: colores.accent }]}
                 allowFontScaling={false}
               >
                 {formatearPrecio(totalFinal)}
@@ -1661,16 +1692,16 @@ export default function PantallaSeguimiento(props: any) {
             <View style={[estilos.efectivoContainer, { borderTopColor: colores.border }]}>
               <View style={estilos.infoFila}>
                 <View style={estilos.infoFilaLeft}>
-                  <Ionicons name="cash-outline" size={isTablet ? 15 : 13} color={colores.accent} />
+                  <Ionicons name="cash-outline" size={isTablet ? 15 : 14} color={colores.accent} />
                   <Text
-                    style={[estilos.infoLabel, { fontSize: isTablet ? 13 : 11, color: colores.accent }]}
+                    style={[estilos.infoLabel, { fontSize: infoLabelSize, color: colores.accent }]}
                     allowFontScaling={false}
                   >
                     Pagó con
                   </Text>
                 </View>
                 <Text
-                  style={[estilos.infoValor, { fontSize: isTablet ? 13 : 12, color: colores.accent }]}
+                  style={[estilos.infoValor, { fontSize: infoValorSize, color: colores.accent }]}
                   allowFontScaling={false}
                 >
                   {formatearPrecio(montoPago)}
@@ -1679,16 +1710,16 @@ export default function PantallaSeguimiento(props: any) {
               {vuelto !== null && vuelto > 0 && (
                 <View style={estilos.infoFila}>
                   <View style={estilos.infoFilaLeft}>
-                    <Ionicons name="return-down-back" size={isTablet ? 15 : 13} color={colores.success} />
+                    <Ionicons name="return-down-back" size={isTablet ? 15 : 14} color={colores.success} />
                     <Text
-                      style={[estilos.infoLabel, { fontSize: isTablet ? 13 : 11, color: colores.success }]}
+                      style={[estilos.infoLabel, { fontSize: infoLabelSize, color: colores.success }]}
                       allowFontScaling={false}
                     >
                       Vuelto
                     </Text>
                   </View>
                   <Text
-                    style={[estilos.infoValor, { fontSize: isTablet ? 13 : 12, color: colores.success }]}
+                    style={[estilos.infoValor, { fontSize: infoValorSize, color: colores.success }]}
                     allowFontScaling={false}
                   >
                     {formatearPrecio(vuelto)}
@@ -1717,7 +1748,7 @@ export default function PantallaSeguimiento(props: any) {
                 ) : (
                   <>
                     <Ionicons name="receipt-outline" size={isTablet ? 20 : 18} color="#FFF" />
-                    <Text style={estilos.botonTicketTexto} allowFontScaling={false}>
+                    <Text style={[estilos.botonTicketTexto, { fontSize: botonTicketTextoSize }]} allowFontScaling={false}>
                       Descargar Ticket
                     </Text>
                   </>
@@ -1730,8 +1761,8 @@ export default function PantallaSeguimiento(props: any) {
           {pedido.items_json && (
             <View style={[estilos.productos, { borderTopColor: colores.border }]}>
               <View style={estilos.productosHeader}>
-                <Ionicons name="bag-handle-outline" size={isTablet ? 15 : 13} color={colores.text} />
-                <Text style={[estilos.productosTitulo, { fontSize: isTablet ? 14 : 13, color: colores.text }]} allowFontScaling={false}>
+                <Ionicons name="bag-handle-outline" size={isTablet ? 15 : 14} color={colores.text} />
+                <Text style={[estilos.productosTitulo, { fontSize: resumenTituloSize, color: colores.text }]} allowFontScaling={false}>
                   Productos
                 </Text>
               </View>
@@ -1748,19 +1779,19 @@ export default function PantallaSeguimiento(props: any) {
                   return items.map((item: any, index: number) => (
                     <View key={index} style={[estilos.productoItem, { backgroundColor: colores.surfaceHover }]}>
                       <View style={[estilos.productoQtyBadge, { backgroundColor: colores.accent + '12' }]}>
-                        <Text style={[estilos.productoQtyText, { color: colores.accent }]} allowFontScaling={false}>
+                        <Text style={[estilos.productoQtyText, { fontSize: productoQtySize, color: colores.accent }]} allowFontScaling={false}>
                           {item.cantidad || 1}x
                         </Text>
                       </View>
                       <Text
-                        style={[estilos.productoNombre, { fontSize: isTablet ? 13 : 12, color: colores.text }]}
+                        style={[estilos.productoNombre, { fontSize: productoNombreSize, color: colores.text }]}
                         allowFontScaling={false}
                         numberOfLines={1}
                       >
                         {item.nombre || item.producto_nombre || 'Producto'}
                       </Text>
                       <Text
-                        style={[estilos.productoPrecio, { fontSize: isTablet ? 13 : 12, color: colores.text }]}
+                        style={[estilos.productoPrecio, { fontSize: productoPrecioSize, color: colores.text }]}
                         allowFontScaling={false}
                       >
                         {formatearPrecio(item.total || item.precio || item.subtotal || 0)}
@@ -2063,11 +2094,7 @@ const crearEstilos = (colores: PaletaTema) =>
       top: 0,
       left: 0,
       right: 0,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 12,
-      elevation: 6,
+      ...Shadows.light.lg,
     },
     header: {
       flexDirection: 'row',
@@ -2080,27 +2107,28 @@ const crearEstilos = (colores: PaletaTema) =>
       borderRadius: 20,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(255,255,255,0.20)',
+      backgroundColor: GLASS.light.background,
       borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.35)',
+      borderColor: GLASS.light.border,
     },
     headerTitleBlock: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 8,
+
+
     },
     title: {
       fontFamily: FUENTES.display,
-      fontWeight: '700',
-      letterSpacing: 0.5,
+      fontWeight: '400',
       includeFontPadding: false,
+      paddingTop: 6,
     },
     headerSubtitle: {
       fontFamily: FUENTES.regular,
-      fontSize: 11,
-      color: 'rgba(255,255,255,0.85)',
-      marginTop: 2,
+      color: 'rgba(255,255,255,0.9)',
+      marginTop: 3,
       includeFontPadding: false,
     },
     loadingText: {
@@ -2118,11 +2146,7 @@ const crearEstilos = (colores: PaletaTema) =>
     mapContainer: {
       marginTop: 12,
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.08,
-      shadowRadius: 16,
-      elevation: 4,
+      ...Shadows.light.md,
     },
     map: { width: '100%', height: '100%' },
     mapFrame: {
@@ -2141,11 +2165,7 @@ const crearEstilos = (colores: PaletaTema) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.1,
-      shadowRadius: 6,
-      elevation: 4,
+      ...Shadows.light.sm,
     },
     routeLegend: {
       flexDirection: 'row',
@@ -2173,13 +2193,11 @@ const crearEstilos = (colores: PaletaTema) =>
     },
     routeLegendText: {
       fontFamily: FUENTES.regular,
-      fontSize: 11,
     },
     routeStatus: {
       marginTop: 8,
       textAlign: 'center',
       fontFamily: FUENTES.regular,
-      fontSize: 11,
     },
     mapInfo: {
       flexDirection: 'row',
@@ -2281,7 +2299,6 @@ const crearEstilos = (colores: PaletaTema) =>
     estadoActualText: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      letterSpacing: 0.3,
       textAlign: 'center',
     },
     pedidoId: {
@@ -2344,11 +2361,7 @@ const crearEstilos = (colores: PaletaTema) =>
     infoPedido: {
       marginTop: 12,
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.06,
-      shadowRadius: 14,
-      elevation: 3,
+      ...Shadows.light.md,
     },
     infoSectionHeader: {
       flexDirection: 'row',
@@ -2475,13 +2488,12 @@ const crearEstilos = (colores: PaletaTema) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      paddingVertical: 13,
+      paddingVertical: 14,
       paddingHorizontal: 20,
     },
     botonTicketTexto: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      fontSize: 14,
       color: '#FFF',
       letterSpacing: 0.2,
     },
@@ -2506,22 +2518,21 @@ const crearEstilos = (colores: PaletaTema) =>
       flexDirection: 'row',
       alignItems: 'center',
       marginBottom: 6,
-      paddingVertical: 6,
-      paddingHorizontal: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
       borderRadius: 10,
       gap: 10,
     },
     productoQtyBadge: {
-      minWidth: 34,
-      height: 26,
+      minWidth: 36,
+      height: 28,
       paddingHorizontal: 8,
-      borderRadius: 13,
+      borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
     },
     productoQtyText: {
       fontFamily: FUENTES.display,
-      fontSize: 12,
       fontWeight: '700',
       includeFontPadding: false,
     },
@@ -2578,11 +2589,7 @@ const crearEstilos = (colores: PaletaTema) =>
     },
     sheetContainer: {
       paddingTop: 8,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: -6 },
-      shadowOpacity: 0.15,
-      shadowRadius: 24,
-      elevation: 20,
+      ...Shadows.dark.xl,
     },
     sheetHandleWrap: {
       alignItems: 'center',

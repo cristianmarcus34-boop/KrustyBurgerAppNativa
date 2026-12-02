@@ -1,4 +1,4 @@
-﻿// screens/cliente/PantallaCarrito.tsx - V4 (Modo oscuro + Swipe-to-delete + expo-image)
+﻿// screens/cliente/PantallaCarrito.tsx - V5 Lujo (tokens + tipografía proporcional + escala contenida)
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import {
   View,
@@ -6,15 +6,12 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image as RNImage,
   Modal,
   Animated,
   ActivityIndicator,
   Alert,
   useWindowDimensions,
-  ScrollView,
   TextInput,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,6 +37,11 @@ import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { supabase } from '../../lib/supabase';
 import { useColores, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
+import {
+  Shadows,
+  GLASS,
+  getTypographyProporcional,
+} from '../../lib/colores';
 import { servicioEnvios } from '../../lib/servicioEnvios';
 import { UbicacionGuardada } from '../../lib/tipos';
 import { formatearPrecio } from '../../lib/formateador';
@@ -57,14 +59,16 @@ const VALOR_POR_PUNTO = 100;
 const SWIPE_THRESHOLD = -90;
 
 // ============================================================
-// 🧮 SISTEMA DE TAMAÑOS RESPONSIVE
+// 🧮 SISTEMA DE TAMAÑOS RESPONSIVE (escala contenida)
 // ============================================================
 interface TamanosCarrito {
   padding: number;
   headerPaddingTop: number;
   headerPaddingBottom: number;
   tituloSize: number;
+  subtituloSize: number;
   backIconSize: number;
+  backButtonSize: number;
   itemPadding: number;
   itemRadius: number;
   itemImageSize: number;
@@ -178,119 +182,125 @@ const calcularTamanosCarrito = (
   isDesktop: boolean,
   isSmallPhone: boolean,
 ): TamanosCarrito => {
-  const padding = isDesktop ? 40 : isTablet ? 32 : isSmallPhone ? 14 : 18;
-  const headerPaddingTop = isDesktop ? 16 : isTablet ? 16 : isSmallPhone ? 8 : 12;
-  const headerPaddingBottom = isDesktop ? 12 : isTablet ? 12 : isSmallPhone ? 8 : 10;
-  const tituloSize = isDesktop ? 24 : isTablet ? 22 : isSmallPhone ? 17 : 20;
-  const backIconSize = isDesktop ? 26 : isTablet ? 24 : isSmallPhone ? 20 : 22;
+  const padding = isDesktop ? 36 : isTablet ? 28 : isSmallPhone ? 12 : 16;
+  const headerPaddingTop = isDesktop ? 14 : isTablet ? 14 : isSmallPhone ? 8 : 10;
+  const headerPaddingBottom = isDesktop ? 10 : isTablet ? 10 : isSmallPhone ? 8 : 8;
+  const tituloSize = isDesktop ? 24 : isTablet ? 22 : isSmallPhone ? 18 : 20;
+  const subtituloSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 11 : 11;
+  const backIconSize = isDesktop ? 22 : isTablet ? 21 : isSmallPhone ? 18 : 20;
+  const backButtonSize = isDesktop ? 42 : isTablet ? 40 : isSmallPhone ? 34 : 38;
   const itemPadding = isDesktop ? 14 : isTablet ? 14 : isSmallPhone ? 10 : 12;
-  const itemRadius = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 14 : 16;
-  const itemImageSize = isDesktop ? 80 : isTablet ? 76 : isSmallPhone ? 58 : 68;
-  const itemImageRadius = isDesktop ? 14 : isSmallPhone ? 10 : 12;
-  const itemEmojiSize = isDesktop ? 32 : isTablet ? 30 : isSmallPhone ? 24 : 28;
+  const itemRadius = isDesktop ? 16 : isTablet ? 16 : isSmallPhone ? 14 : 16;
+  const itemImageSize = isDesktop ? 76 : isTablet ? 72 : isSmallPhone ? 56 : 64;
+  const itemImageRadius = isDesktop ? 12 : isSmallPhone ? 10 : 11;
+  const itemEmojiSize = isDesktop ? 30 : isTablet ? 28 : isSmallPhone ? 22 : 26;
   const itemNameSize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 13 : 14;
   const itemPriceSize = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 14 : 16;
   const controlButtonSize = isDesktop ? 32 : isTablet ? 30 : isSmallPhone ? 24 : 28;
   const controlIconSize = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 14 : 16;
   const controlQuantitySize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 13 : 14;
   const deleteIconSize = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 14 : 16;
-  const footerMarginTop = isDesktop ? 16 : isTablet ? 14 : isSmallPhone ? 10 : 12;
-  const footerPadding = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 14 : 16;
-  const footerRadius = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 14 : 16;
-  const puntosPaddingV = isDesktop ? 12 : isTablet ? 10 : isSmallPhone ? 8 : 10;
-  const puntosPaddingH = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 14 : 16;
-  const puntosTextSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12 : 13;
-  const puntosLabelSize = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 9 : 10;
-  const puntosChevronSize = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 14 : 15;
-  const avisoPaddingV = isDesktop ? 12 : isTablet ? 10 : isSmallPhone ? 8 : 10;
-  const avisoPaddingH = isDesktop ? 16 : isTablet ? 14 : isSmallPhone ? 12 : 14;
-  const avisoTextoSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const avisoSubSize = isDesktop ? 11 : isTablet ? 10 : isSmallPhone ? 9 : 10;
-  const nivelPadding = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 12;
-  const nivelEmojiSize = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 16 : 18;
-  const nivelTituloSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 11 : 12;
-  const nivelDetalleSize = isDesktop ? 11 : isTablet ? 10 : isSmallPhone ? 9 : 10;
-  const summaryPadding = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 12;
-  const summaryRadius = isDesktop ? 14 : isSmallPhone ? 10 : 12;
-  const summaryLabelSize = isDesktop ? 13 : isTablet ? 12.5 : isSmallPhone ? 11 : 12;
-  const summaryValueSize = isDesktop ? 13 : isTablet ? 12.5 : isSmallPhone ? 11 : 12;
-  const totalLabelSize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 14 : 15;
-  const totalPriceSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 16 : 18;
-  const cuponTextSize = isDesktop ? 13 : isTablet ? 13 : isSmallPhone ? 11 : 12;
-  const cuponSubtextSize = isDesktop ? 11 : isTablet ? 11 : isSmallPhone ? 10 : 10;
+
+  // FOOTER + TIPOGRAFÍA (escala legible)
+  const footerMarginTop = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 12 : 14;
+  const footerPadding = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 16 : 18;
+  const footerRadius = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 16 : 18;
+  const puntosPaddingV = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 10 : 12;
+  const puntosPaddingH = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 14 : 16;
+  const puntosTextSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 13 : 14;
+  const puntosLabelSize = isDesktop ? 12 : isTablet ? 12 : isSmallPhone ? 11 : 12;
+  const puntosChevronSize = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 15 : 16;
+  const avisoPaddingV = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 10 : 12;
+  const avisoPaddingH = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
+  const avisoTextoSize = isDesktop ? 13 : isTablet ? 13 : isSmallPhone ? 12 : 13;
+  const avisoSubSize = isDesktop ? 11 : isTablet ? 11 : isSmallPhone ? 10 : 11;
+  const nivelPadding = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
+  const nivelEmojiSize = isDesktop ? 24 : isTablet ? 22 : isSmallPhone ? 18 : 20;
+  const nivelTituloSize = isDesktop ? 14 : isTablet ? 14 : isSmallPhone ? 13 : 14;
+  const nivelDetalleSize = isDesktop ? 11 : isTablet ? 11 : isSmallPhone ? 10 : 11;
+  const summaryPadding = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12 : 14;
+  const summaryRadius = isDesktop ? 14 : isSmallPhone ? 12 : 12;
+  const summaryLabelSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
+  const summaryValueSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
+  const totalLabelSize = isDesktop ? 17 : isTablet ? 17 : isSmallPhone ? 16 : 17;
+  const totalPriceSize = isDesktop ? 23 : isTablet ? 22 : isSmallPhone ? 19 : 21;
+  const cuponTextSize = isDesktop ? 13 : isTablet ? 13 : isSmallPhone ? 12 : 13;
+  const cuponSubtextSize = isDesktop ? 11 : isTablet ? 11 : isSmallPhone ? 10 : 11;
   const cuponIconSize = isDesktop ? 18 : isSmallPhone ? 16 : 17;
   const cuponPaddingH = isDesktop ? 10 : isSmallPhone ? 8 : 9;
   const cuponPaddingV = isDesktop ? 8 : isSmallPhone ? 6 : 7;
   const cuponRadius = isDesktop ? 10 : 8;
-  const ahorroPaddingV = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 9 : 10;
-  const ahorroPaddingH = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 12;
-  const ahorroEmojiSize = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 14 : 15;
-  const ahorroTextoSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
-  const ahorroRadius = isDesktop ? 12 : isSmallPhone ? 10 : 11;
-  const checkoutPaddingV = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 13 : 14;
+  const ahorroPaddingV = isDesktop ? 12 : isTablet ? 12 : isSmallPhone ? 10 : 11;
+  const ahorroPaddingH = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 11 : 13;
+  const ahorroEmojiSize = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 15 : 16;
+  const ahorroTextoSize = isDesktop ? 15 : isTablet ? 15 : isSmallPhone ? 13 : 14;
+  const ahorroRadius = isDesktop ? 12 : isSmallPhone ? 10 : 10;
+  const checkoutPaddingV = isDesktop ? 17 : isTablet ? 16 : isSmallPhone ? 14 : 15;
   const checkoutRadius = isDesktop ? 16 : isSmallPhone ? 12 : 14;
-  const checkoutTextSize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 13 : 14;
-  const checkoutIconSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 17 : 18;
+  const checkoutTextSize = isDesktop ? 17 : isTablet ? 16 : isSmallPhone ? 14 : 16;
+  const checkoutIconSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 18 : 19;
   const checkoutPricePaddingH = isDesktop ? 12 : isSmallPhone ? 8 : 10;
   const checkoutPricePaddingV = isDesktop ? 5 : isSmallPhone ? 3 : 4;
-  const checkoutPriceTextSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 11 : 12;
+  const checkoutPriceTextSize = isDesktop ? 14 : isTablet ? 14 : isSmallPhone ? 12 : 14;
   const checkoutPriceRadius = isDesktop ? 12 : isSmallPhone ? 8 : 10;
   const emptyButtonPaddingV = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 11 : 12;
   const emptyButtonPaddingH = isDesktop ? 28 : isTablet ? 26 : isSmallPhone ? 20 : 24;
   const emptyButtonRadius = isDesktop ? 14 : isSmallPhone ? 10 : 12;
   const emptyIconSize = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 18 : 19;
-  const emptyButtonTextSize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 13 : 14;
+  const emptyButtonTextSize = isDesktop ? 15 : isTablet ? 15 : isSmallPhone ? 13 : 14;
   const emptyButtonIconSize = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 18 : 19;
   const emptyCartIconSize = isDesktop ? 100 : isTablet ? 90 : isSmallPhone ? 60 : 78;
-  const emptyTextSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 15 : 17;
+  const emptyTextSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 16 : 18;
   const emptySubtextSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
   const cuponVacioPadding = isSmallPhone ? 12 : 14;
   const cuponVacioRadius = isSmallPhone ? 10 : 12;
   const cuponVacioIconSize = isSmallPhone ? 20 : 22;
   const cuponVacioTituloSize = isSmallPhone ? 11 : 12;
   const cuponVacioDetalleSize = isSmallPhone ? 10 : 11;
-  const vaciarPaddingV = isSmallPhone ? 4 : 6;
-  const vaciarTextSize = isSmallPhone ? 10 : 11;
-  const modalLoginPadding = isDesktop ? 30 : isTablet ? 28 : isSmallPhone ? 20 : 24;
-  const modalLoginRadius = isDesktop ? 24 : isSmallPhone ? 18 : 20;
-  const modalLoginIconSize = isDesktop ? 60 : isTablet ? 60 : isSmallPhone ? 44 : 52;
-  const modalLoginTitleSize = isDesktop ? 18 : isTablet ? 18 : isSmallPhone ? 15 : 16;
-  const modalLoginTextSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
-  const modalLoginButtonPaddingV = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 11 : 12;
-  const modalLoginButtonRadius = isDesktop ? 12 : isSmallPhone ? 10 : 11;
-  const modalLoginButtonTextSize = isDesktop ? 14 : isTablet ? 14 : isSmallPhone ? 12 : 13;
-  const modalLoginButtonIconSize = isDesktop ? 18 : isSmallPhone ? 16 : 17;
-  const modalLoginLinkSize = isDesktop ? 13 : isSmallPhone ? 11 : 12;
-  const modalPuntosPadding = isDesktop ? 28 : isTablet ? 24 : isSmallPhone ? 16 : 20;
-  const modalPuntosRadius = isDesktop ? 24 : isSmallPhone ? 18 : 22;
+  const vaciarPaddingV = isSmallPhone ? 6 : 8;
+  const vaciarTextSize = isSmallPhone ? 11 : 12;
+
+  const modalLoginPadding = isDesktop ? 26 : isTablet ? 24 : isSmallPhone ? 18 : 22;
+  const modalLoginRadius = isDesktop ? 22 : isSmallPhone ? 16 : 18;
+  const modalLoginIconSize = isDesktop ? 52 : isTablet ? 52 : isSmallPhone ? 40 : 46;
+  const modalLoginTitleSize = isDesktop ? 17 : isTablet ? 16 : isSmallPhone ? 14 : 15;
+  const modalLoginTextSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 11 : 12;
+  const modalLoginButtonPaddingV = isDesktop ? 12 : isTablet ? 12 : isSmallPhone ? 10 : 11;
+  const modalLoginButtonRadius = isDesktop ? 11 : isSmallPhone ? 9 : 10;
+  const modalLoginButtonTextSize = isDesktop ? 13 : isTablet ? 13 : isSmallPhone ? 11 : 12;
+  const modalLoginButtonIconSize = isDesktop ? 17 : isSmallPhone ? 14 : 15;
+  const modalLoginLinkSize = isDesktop ? 12 : isSmallPhone ? 10 : 11;
+  const modalPuntosPadding = isDesktop ? 24 : isTablet ? 22 : isSmallPhone ? 14 : 18;
+  const modalPuntosRadius = isDesktop ? 22 : isSmallPhone ? 16 : 20;
   const modalPuntosWidth = isDesktop ? width * 0.5 : isTablet ? width * 0.6 : width * 0.92;
-  const modalPuntosTitleSize = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 15 : 17;
-  const modalPuntosSubtitleSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const modalPuntosInfoPadding = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 12;
-  const modalPuntosInfoRadius = isDesktop ? 12 : isSmallPhone ? 9 : 10;
-  const modalPuntosInfoLabelSize = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 10 : 10.5;
-  const modalPuntosInfoValueSize = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 16 : 18;
-  const modalPuntosInputLabelSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 11 : 12;
-  const modalPuntosInputRadius = isDesktop ? 12 : isSmallPhone ? 8 : 10;
-  const modalPuntosInputBtnPaddingH = isDesktop ? 16 : isTablet ? 14 : isSmallPhone ? 12 : 13;
-  const modalPuntosInputBtnPaddingV = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const modalPuntosInputBtnIconSize = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 18 : 19;
-  const modalPuntosInputFieldSize = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 16 : 17;
-  const modalPuntosInputFieldPaddingH = isDesktop ? 12 : isTablet ? 10 : isSmallPhone ? 8 : 9;
-  const modalPuntosInputFieldPaddingV = isDesktop ? 10 : isTablet ? 8 : isSmallPhone ? 6 : 7;
-  const modalPuntosHintSize = isDesktop ? 11 : isTablet ? 10 : isSmallPhone ? 9 : 10;
-  const modalPuntosDescuentoPadding = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 8 : 10;
-  const modalPuntosDescuentoRadius = isDesktop ? 12 : isSmallPhone ? 9 : 10;
-  const modalPuntosDescuentoLabelSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 11 : 12;
-  const modalPuntosDescuentoValueSize = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 15 : 17;
-  const modalPuntosBotonesPaddingV = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 11;
-  const modalPuntosBotonesRadius = isDesktop ? 12 : isSmallPhone ? 10 : 11;
-  const modalPuntosBotonesTextSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 11 : 12;
-  const modalPuntosMinimoSize = isDesktop ? 11 : isTablet ? 10 : isSmallPhone ? 9 : 10;
+  const modalPuntosTitleSize = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 14 : 15;
+  const modalPuntosSubtitleSize = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 10 : 10;
+  const modalPuntosInfoPadding = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 9 : 10;
+  const modalPuntosInfoRadius = isDesktop ? 10 : isSmallPhone ? 8 : 9;
+  const modalPuntosInfoLabelSize = isDesktop ? 11 : isTablet ? 10 : isSmallPhone ? 9 : 9;
+  const modalPuntosInfoValueSize = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 15 : 16;
+  const modalPuntosInputLabelSize = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 10 : 10;
+  const modalPuntosInputRadius = isDesktop ? 10 : isSmallPhone ? 7 : 9;
+  const modalPuntosInputBtnPaddingH = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 11;
+  const modalPuntosInputBtnPaddingV = isDesktop ? 12 : isTablet ? 10 : isSmallPhone ? 8 : 9;
+  const modalPuntosInputBtnIconSize = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 16 : 17;
+  const modalPuntosInputFieldSize = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 14 : 15;
+  const modalPuntosInputFieldPaddingH = isDesktop ? 10 : isTablet ? 9 : isSmallPhone ? 7 : 8;
+  const modalPuntosInputFieldPaddingV = isDesktop ? 8 : isTablet ? 7 : isSmallPhone ? 5 : 6;
+  const modalPuntosHintSize = isDesktop ? 10 : isTablet ? 9 : isSmallPhone ? 8 : 9;
+  const modalPuntosDescuentoPadding = isDesktop ? 10 : isTablet ? 10 : isSmallPhone ? 7 : 9;
+  const modalPuntosDescuentoRadius = isDesktop ? 10 : isSmallPhone ? 8 : 9;
+  const modalPuntosDescuentoLabelSize = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 10 : 11;
+  const modalPuntosDescuentoValueSize = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 14 : 15;
+  const modalPuntosBotonesPaddingV = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 9 : 10;
+  const modalPuntosBotonesRadius = isDesktop ? 11 : isSmallPhone ? 9 : 10;
+  const modalPuntosBotonesTextSize = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 10 : 11;
+  const modalPuntosMinimoSize = isDesktop ? 10 : isTablet ? 9 : isSmallPhone ? 8 : 9;
 
   return {
     padding,
-    headerPaddingTop, headerPaddingBottom, tituloSize, backIconSize,
+    headerPaddingTop, headerPaddingBottom, tituloSize, subtituloSize,
+    backIconSize, backButtonSize,
     itemPadding, itemRadius, itemImageSize, itemImageRadius, itemEmojiSize,
     itemNameSize, itemPriceSize, controlButtonSize, controlIconSize, controlQuantitySize, deleteIconSize,
     footerMarginTop, footerPadding, footerRadius,
@@ -383,6 +393,15 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
     };
   });
 
+  const itemNameTypo = getTypographyProporcional(tamanos.itemNameSize, {
+    lineHeightRatio: 1.3,
+    letterSpacing: 0,
+  });
+  const itemPriceTypo = getTypographyProporcional(tamanos.itemPriceSize, {
+    lineHeightRatio: 1.2,
+    letterSpacing: -0.2,
+  });
+
   return (
     <View style={estilos.swipeContainer}>
       <Animated2.View style={[estilos.trashBackground, trashStyle]}>
@@ -392,7 +411,7 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
         />
-        <Ionicons name="trash" size={26} color="#FFF" />
+        <Ionicons name="trash" size={tamanos.deleteIconSize} color="#FFF" />
         <Text style={estilos.trashText} allowFontScaling={false}>
           Eliminar
         </Text>
@@ -447,9 +466,7 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                     },
                   ]}
                 >
-                  <Text style={{ fontSize: tamanos.itemEmojiSize }} allowFontScaling={false}>
-                    🍔
-                  </Text>
+                  <Ionicons name="fast-food" size={tamanos.itemEmojiSize} color={colores.accent} />
                 </View>
               )}
 
@@ -457,7 +474,8 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                 <Text
                   style={[
                     estilos.itemNombre,
-                    { fontSize: tamanos.itemNameSize, color: colores.text },
+                    itemNameTypo,
+                    { color: colores.text },
                   ]}
                   numberOfLines={1}
                   allowFontScaling={false}
@@ -481,7 +499,8 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                 <Text
                   style={[
                     estilos.itemPrecioTotal,
-                    { fontSize: tamanos.itemPriceSize, color: colores.accent },
+                    itemPriceTypo,
+                    { color: colores.accent },
                   ]}
                   allowFontScaling={false}
                 >
@@ -559,7 +578,6 @@ export default function PantallaCarrito(props: any) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
-  // ✅ TEMA
   const colores = useColores();
   const estilos = useMemo(() => crearEstilos(colores), [colores]);
 
@@ -1079,7 +1097,10 @@ export default function PantallaCarrito(props: any) {
             style={[
               estilos.backButtonGlass,
               {
-                backgroundColor: colores.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.85)',
+                width: tamanos.backButtonSize,
+                height: tamanos.backButtonSize,
+                borderRadius: tamanos.backButtonSize / 2,
+                backgroundColor: GLASS.light.background,
                 borderColor: colores.border,
               },
             ]}
@@ -1094,7 +1115,7 @@ export default function PantallaCarrito(props: any) {
           >
             Carrito
           </Text>
-          <View style={{ width: tamanos.backIconSize + 20 }} />
+          <View style={{ width: tamanos.backButtonSize }} />
         </View>
 
         <View style={estilos.emptyContainer}>
@@ -1126,7 +1147,7 @@ export default function PantallaCarrito(props: any) {
             ]}
             allowFontScaling={false}
           >
-            Agregá productos del menú para empezar 🍔
+            Agregá productos del menú para empezar
           </Text>
 
           {cuponAplicado && (
@@ -1243,7 +1264,10 @@ export default function PantallaCarrito(props: any) {
           style={[
             estilos.backButtonGlass,
             {
-              backgroundColor: colores.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.85)',
+              width: tamanos.backButtonSize,
+              height: tamanos.backButtonSize,
+              borderRadius: tamanos.backButtonSize / 2,
+              backgroundColor: GLASS.light.background,
               borderColor: colores.border,
             },
           ]}
@@ -1261,7 +1285,7 @@ export default function PantallaCarrito(props: any) {
           >
             Carrito
           </Text>
-          <Text style={[estilos.headerSubtitle, { color: colores.textSecondary }]} allowFontScaling={false}>
+          <Text style={[estilos.headerSubtitle, { color: colores.textSecondary, fontSize: tamanos.subtituloSize }]} allowFontScaling={false}>
             {totalProductos} {totalProductos === 1 ? 'producto' : 'productos'}
           </Text>
         </View>
@@ -1274,6 +1298,9 @@ export default function PantallaCarrito(props: any) {
           style={[
             estilos.trashAllButton,
             {
+              width: tamanos.backButtonSize,
+              height: tamanos.backButtonSize,
+              borderRadius: tamanos.backButtonSize / 2,
               backgroundColor: colores.accent + '10',
               borderColor: colores.accent + '25',
             },
@@ -1318,7 +1345,7 @@ export default function PantallaCarrito(props: any) {
                   estilos.puntosButton,
                   {
                     borderRadius: tamanos.footerRadius - 4,
-                    marginBottom: 12,
+                    marginBottom: 10,
                     overflow: 'hidden',
                     borderColor: colores.accentSecondary + '40',
                   },
@@ -1356,7 +1383,7 @@ export default function PantallaCarrito(props: any) {
                         { backgroundColor: colores.accentSecondary },
                       ]}
                     >
-                      <Ionicons name="star" size={16} color="#FFF" />
+                      <Ionicons name="star" size={14} color="#FFF" />
                     </View>
                     <Text
                       style={[
@@ -1377,7 +1404,7 @@ export default function PantallaCarrito(props: any) {
                           fontSize: tamanos.puntosLabelSize,
                           backgroundColor: colores.accent + '15',
                           paddingHorizontal: 8,
-                          paddingVertical: 4,
+                          paddingVertical: 3,
                           borderRadius: 999,
                         },
                       ]}
@@ -1401,13 +1428,13 @@ export default function PantallaCarrito(props: any) {
                     paddingVertical: tamanos.avisoPaddingV,
                     paddingHorizontal: tamanos.avisoPaddingH,
                     borderRadius: tamanos.footerRadius - 4,
-                    marginBottom: 12,
+                    marginBottom: 10,
                     backgroundColor: colores.isDark ? 'rgba(255,167,38,0.15)' : '#FFF3E0',
                     borderColor: colores.isDark ? 'rgba(255,167,38,0.4)' : '#FFB74D',
                   },
                 ]}
               >
-                <Ionicons name="information-circle" size={18} color={colores.warning} />
+                <Ionicons name="information-circle" size={16} color={colores.warning} />
                 <View style={{ flex: 1 }}>
                   <Text
                     style={[
@@ -1469,7 +1496,7 @@ export default function PantallaCarrito(props: any) {
                   >
                     {porcentajeDescuentoNivel > 0
                       ? `Tenés ${porcentajeDescuentoNivel}% de descuento en todos tus pedidos`
-                      : 'Sumá puntos para desbloquear descuentos 🎯'}
+                      : 'Sumá puntos para desbloquear descuentos'}
                   </Text>
                 </View>
               </View>
@@ -1607,7 +1634,6 @@ export default function PantallaCarrito(props: any) {
                 </View>
               )}
 
-              {/* Cupón puntos aplicado */}
               {cuponPuntosAplicado && (
                 <View
                   style={[
@@ -1638,7 +1664,6 @@ export default function PantallaCarrito(props: any) {
                 </View>
               )}
 
-              {/* Cupón aplicado */}
               {cuponAplicado && (
                 <View
                   style={[
@@ -1682,7 +1707,6 @@ export default function PantallaCarrito(props: any) {
                 </View>
               )}
 
-              {/* Ahorro */}
               {mostrarAhorro && (
                 <View
                   style={[
@@ -1702,9 +1726,7 @@ export default function PantallaCarrito(props: any) {
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                   />
-                  <Text style={{ fontSize: tamanos.ahorroEmojiSize }} allowFontScaling={false}>
-                    🎉
-                  </Text>
+                  <Ionicons name="pricetag" size={tamanos.ahorroEmojiSize} color={colores.success} />
                   <Text
                     style={[
                       estilos.ahorroTexto,
@@ -1717,7 +1739,6 @@ export default function PantallaCarrito(props: any) {
                 </View>
               )}
 
-              {/* Total */}
               <View style={[estilos.summaryRow, estilos.summaryTotal, { borderTopColor: colores.border }]}>
                 <Text
                   style={[
@@ -1740,7 +1761,6 @@ export default function PantallaCarrito(props: any) {
               </View>
             </View>
 
-            {/* BOTÓN CHECKOUT con shine */}
             <TouchableOpacity
               style={[
                 estilos.checkoutButton,
@@ -1822,7 +1842,6 @@ export default function PantallaCarrito(props: any) {
               </LinearGradient>
             </TouchableOpacity>
 
-            {/* VACIAR CARRITO */}
             <TouchableOpacity
               style={[estilos.emptyCartButton, { paddingVertical: tamanos.vaciarPaddingV }]}
               onPress={vaciarCarrito}
@@ -1861,7 +1880,7 @@ export default function PantallaCarrito(props: any) {
                 { backgroundColor: colores.accent + '12' },
               ]}
             >
-              <Ionicons name="lock-closed" size={32} color={colores.accent} />
+              <Ionicons name="lock-closed" size={tamanos.modalLoginIconSize * 0.6} color={colores.accent} />
             </View>
             <Text
               style={[estilos.modalTitle, { fontSize: tamanos.modalLoginTitleSize, color: colores.text }]}
@@ -1943,7 +1962,7 @@ export default function PantallaCarrito(props: any) {
             </View>
 
             <TouchableOpacity
-              style={{ marginTop: 14, paddingVertical: 8 }}
+              style={{ marginTop: 12, paddingVertical: 6 }}
               onPress={() => {
                 setMostrarModalLogin(false);
                 props.navigation.navigate('Registro');
@@ -2230,7 +2249,7 @@ export default function PantallaCarrito(props: any) {
               </View>
             )}
 
-            <View style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <TouchableOpacity
                 style={{
                   flex: 1,
@@ -2342,43 +2361,48 @@ const crearEstilos = (colores: PaletaTema) =>
       justifyContent: 'space-between',
     },
     backButtonGlass: {
-      width: 44, height: 44, borderRadius: 22,
-      alignItems: 'center', justifyContent: 'center',
+      alignItems: 'center',
+      justifyContent: 'center',
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06, shadowRadius: 6, elevation: 2,
+      ...Shadows.light.xs,
     },
     trashAllButton: {
-      width: 44, height: 44, borderRadius: 22,
-      alignItems: 'center', justifyContent: 'center',
+      alignItems: 'center',
+      justifyContent: 'center',
       borderWidth: 1,
     },
     headerTitleBlock: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     headerTitle: {
       fontFamily: FUENTES.display,
       fontWeight: '400',
-      letterSpacing: 0.5,
+      letterSpacing: -0.2,
       includeFontPadding: false,
     },
     headerTitleMini: {
       fontFamily: FUENTES.display,
       fontWeight: '400',
-      letterSpacing: 0.5,
+      letterSpacing: -0.2,
       includeFontPadding: false,
     },
     headerSubtitle: {
       fontFamily: FUENTES.regular,
-      fontSize: 11,
       marginTop: 2,
       includeFontPadding: false,
     },
 
-    emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40 },
+    emptyContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 32,
+    },
     emptyIconCircle: {
-      width: 130, height: 130, borderRadius: 65,
-      alignItems: 'center', justifyContent: 'center',
-      marginBottom: 20,
+      width: 110,
+      height: 110,
+      borderRadius: 55,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 18,
       borderWidth: 2,
     },
     emptyText: {
@@ -2386,52 +2410,53 @@ const crearEstilos = (colores: PaletaTema) =>
       fontWeight: '400',
       textAlign: 'center',
       includeFontPadding: false,
-      lineHeight: 26,
     },
     emptySubtext: {
       fontFamily: FUENTES.regular,
-      marginTop: 8,
+      marginTop: 6,
       textAlign: 'center',
       includeFontPadding: false,
-      lineHeight: 20,
     },
-    emptyButton: { marginTop: 24, overflow: 'hidden' },
+    emptyButton: { marginTop: 20, overflow: 'hidden' },
     emptyButtonGradient: {
-      flexDirection: 'row', alignItems: 'center', gap: 8,
-      shadowColor: colores.accent,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.3, shadowRadius: 12, elevation: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      ...Shadows.light.md,
     },
-    emptyButtonText: { fontFamily: FUENTES.display, fontWeight: '600', includeFontPadding: false },
+    emptyButtonText: {
+      fontFamily: FUENTES.display,
+      fontWeight: '600',
+      includeFontPadding: false,
+    },
 
     cuponVacioCard: {
       flexDirection: 'row',
       alignItems: 'center',
       width: '100%',
       maxWidth: 380,
-      marginTop: 20,
+      marginTop: 16,
       marginBottom: 4,
       gap: 10,
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.06, shadowRadius: 10, elevation: 2,
+      ...Shadows.light.sm,
     },
     cuponVacioIconWrap: {
-      width: 42, height: 42, borderRadius: 21,
-      alignItems: 'center', justifyContent: 'center',
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     cuponVacioContenido: { flex: 1 },
     cuponVacioTitulo: {
       fontFamily: FUENTES.display,
       fontWeight: '600',
       includeFontPadding: false,
-      lineHeight: 16,
     },
     cuponVacioDetalle: {
       fontFamily: FUENTES.regular,
-      marginTop: 3,
-      lineHeight: 16,
+      marginTop: 2,
       includeFontPadding: false,
     },
 
@@ -2439,24 +2464,27 @@ const crearEstilos = (colores: PaletaTema) =>
 
     swipeContainer: {
       position: 'relative',
-      marginBottom: 10,
-      borderRadius: 16,
+      marginBottom: 8,
+      borderRadius: 14,
       overflow: 'hidden',
     },
     trashBackground: {
       position: 'absolute',
-      top: 0, bottom: 0, right: 0, left: 0,
+      top: 0,
+      bottom: 0,
+      right: 0,
+      left: 0,
       alignItems: 'flex-end',
       justifyContent: 'center',
-      paddingRight: 28,
+      paddingRight: 24,
       flexDirection: 'row',
       gap: 8,
-      borderRadius: 16,
+      borderRadius: 14,
     },
     trashText: {
       color: '#FFF',
       fontFamily: FUENTES.display,
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: '600',
       includeFontPadding: false,
       alignSelf: 'center',
@@ -2465,23 +2493,19 @@ const crearEstilos = (colores: PaletaTema) =>
       flexDirection: 'row',
       alignItems: 'center',
       borderWidth: 1,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.05, shadowRadius: 10, elevation: 2,
+      ...Shadows.light.sm,
     },
     imagenWrap: {
-      marginRight: 12,
+      marginRight: 10,
       overflow: 'hidden',
       backgroundColor: colores.surfaceHover,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08, shadowRadius: 4, elevation: 2,
+      ...Shadows.light.xs,
     },
     imagen: { width: '100%', height: '100%' },
     imagenPlaceholder: {
       justifyContent: 'center',
       alignItems: 'center',
-      marginRight: 12,
+      marginRight: 10,
       borderWidth: 1,
       borderColor: colores.border,
     },
@@ -2489,9 +2513,7 @@ const crearEstilos = (colores: PaletaTema) =>
     itemNombre: {
       fontFamily: FUENTES.display,
       fontWeight: '400',
-      letterSpacing: 0.3,
       includeFontPadding: false,
-      lineHeight: 20,
     },
     itemPrecioUnitario: {
       fontFamily: FUENTES.regular,
@@ -2503,39 +2525,35 @@ const crearEstilos = (colores: PaletaTema) =>
       fontWeight: '700',
       marginTop: 3,
       includeFontPadding: false,
-      lineHeight: 22,
     },
     controles: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 6 },
     botonControl: {
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: colores.accentSecondary,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.2, shadowRadius: 4, elevation: 2,
+      ...Shadows.light.xs,
     },
     cantidad: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      minWidth: 26,
+      minWidth: 24,
       textAlign: 'center',
       includeFontPadding: false,
     },
 
     footerContainer: {
       borderWidth: 1,
-      marginBottom: 20,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.08, shadowRadius: 20, elevation: 4,
+      marginBottom: 16,
+      ...Shadows.light.lg,
     },
 
     puntosButton: { overflow: 'hidden', borderWidth: 1 },
     puntosStarWrap: {
-      width: 28, height: 28, borderRadius: 14,
-      alignItems: 'center', justifyContent: 'center',
-      shadowColor: colores.accentSecondary,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.4, shadowRadius: 6, elevation: 3,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...Shadows.light.sm,
     },
     puntosButtonText: {
       fontFamily: FUENTES.display,
@@ -2551,51 +2569,73 @@ const crearEstilos = (colores: PaletaTema) =>
     avisoMinimo: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
+      gap: 8,
       borderWidth: 1.5,
     },
-    avisoMinimoTexto: { fontFamily: FUENTES.regular, includeFontPadding: false, lineHeight: 18, fontWeight: '700' },
-    avisoMinimoSub: { fontFamily: FUENTES.regular, includeFontPadding: false, lineHeight: 16, marginTop: 3 },
+    avisoMinimoTexto: {
+      fontFamily: FUENTES.regular,
+      includeFontPadding: false,
+      fontWeight: '700',
+    },
+    avisoMinimoSub: {
+      fontFamily: FUENTES.regular,
+      includeFontPadding: false,
+      marginTop: 2,
+    },
 
     nivelBadge: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
+      gap: 8,
       borderWidth: 1,
-      marginBottom: 10,
+      marginBottom: 8,
     },
     nivelBadgeTitulo: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      letterSpacing: 0.3,
       includeFontPadding: false,
-      lineHeight: 18,
     },
     nivelBadgeDetalle: {
       fontFamily: FUENTES.regular,
       marginTop: 2,
       includeFontPadding: false,
-      lineHeight: 14,
     },
 
-    summary: { marginBottom: 10, borderWidth: 1 },
-    summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
-    summaryLabel: { fontFamily: FUENTES.regular, includeFontPadding: false, lineHeight: 18 },
-    summaryValue: { fontFamily: FUENTES.regular, fontWeight: '500', includeFontPadding: false, lineHeight: 18 },
+    summary: { marginBottom: 8, borderWidth: 1 },
+    summaryRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingVertical: 2,
+    },
+    summaryLabel: { fontFamily: FUENTES.regular, includeFontPadding: false },
+    summaryValue: {
+      fontFamily: FUENTES.regular,
+      fontWeight: '500',
+      includeFontPadding: false,
+    },
     summaryTotal: {
       borderTopWidth: 1,
-      paddingTop: 8,
-      marginTop: 6,
+      paddingTop: 6,
+      marginTop: 4,
     },
-    totalLabel: { fontFamily: FUENTES.display, fontWeight: '700', includeFontPadding: false, lineHeight: 22 },
-    totalPrice: { fontFamily: FUENTES.display, fontWeight: '700', includeFontPadding: false, lineHeight: 24 },
+    totalLabel: {
+      fontFamily: FUENTES.display,
+      fontWeight: '700',
+      includeFontPadding: false,
+    },
+    totalPrice: {
+      fontFamily: FUENTES.display,
+      fontWeight: '700',
+      letterSpacing: -0.3,
+      includeFontPadding: false,
+    },
 
     cuponAplicado: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 8,
-      marginVertical: 5,
+      gap: 6,
+      marginVertical: 4,
       borderWidth: 1,
     },
     cuponAplicadoText: {
@@ -2603,87 +2643,97 @@ const crearEstilos = (colores: PaletaTema) =>
       fontWeight: '700',
       flex: 1,
       includeFontPadding: false,
-      lineHeight: 16,
     },
     cuponAplicadoSubtext: {
       fontFamily: FUENTES.regular,
       marginTop: 2,
       includeFontPadding: false,
-      lineHeight: 14,
     },
 
     ahorroContainer: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
+      gap: 6,
       borderWidth: 1,
       overflow: 'hidden',
     },
-    ahorroTexto: { fontFamily: FUENTES.display, fontWeight: '700', includeFontPadding: false },
+    ahorroTexto: {
+      fontFamily: FUENTES.display,
+      fontWeight: '700',
+      includeFontPadding: false,
+    },
 
     checkoutButton: {
       overflow: 'hidden',
-      marginBottom: 6,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.35, shadowRadius: 14, elevation: 6,
+      marginBottom: 4,
+      ...Shadows.light.lg,
     },
     checkoutButtonGradient: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
+      gap: 6,
       overflow: 'hidden',
     },
     checkoutButtonText: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      letterSpacing: 0.3,
+      letterSpacing: 0.2,
       includeFontPadding: false,
     },
     checkoutPrice: {
       borderWidth: 1,
     },
-    checkoutPriceText: { fontFamily: FUENTES.display, fontWeight: '700', includeFontPadding: false },
+    checkoutPriceText: {
+      fontFamily: FUENTES.display,
+      fontWeight: '700',
+      includeFontPadding: false,
+    },
     emptyCartButton: { alignItems: 'center' },
-    emptyCartText: { fontFamily: FUENTES.regular, fontWeight: '500', opacity: 0.6, includeFontPadding: false },
+    emptyCartText: {
+      fontFamily: FUENTES.regular,
+      fontWeight: '500',
+      opacity: 0.6,
+      includeFontPadding: false,
+    },
 
     modalOverlay: {
       flex: 1,
       backgroundColor: 'rgba(0,0,0,0.5)',
       justifyContent: 'center',
       alignItems: 'center',
-      padding: 20,
+      padding: 16,
     },
     modal: {
       width: '90%',
       maxWidth: 400,
       alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 20 },
-      shadowOpacity: 0.25, shadowRadius: 40, elevation: 20,
+      ...Shadows.dark.xl,
     },
     modalIconCircle: {
-      width: 70, height: 70, borderRadius: 35,
-      alignItems: 'center', justifyContent: 'center',
-      marginBottom: 16,
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 14,
     },
     modalTitle: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
-      marginBottom: 8,
+      marginBottom: 6,
       textAlign: 'center',
       includeFontPadding: false,
     },
     modalText: {
       fontFamily: FUENTES.regular,
       textAlign: 'center',
-      marginBottom: 24,
+      marginBottom: 20,
       opacity: 0.85,
       includeFontPadding: false,
-      lineHeight: 19,
     },
-    modalButtons: { flexDirection: 'row', gap: 12, width: '100%' },
+    modalButtons: { flexDirection: 'row', gap: 10, width: '100%' },
     modalButton: {
       flex: 1,
       alignItems: 'center',
@@ -2693,25 +2743,36 @@ const crearEstilos = (colores: PaletaTema) =>
       overflow: 'hidden',
     },
     modalCancel: { borderWidth: 1 },
-    modalCancelText: { fontFamily: FUENTES.display, fontWeight: '600', includeFontPadding: false },
+    modalCancelText: {
+      fontFamily: FUENTES.display,
+      fontWeight: '600',
+      includeFontPadding: false,
+    },
     modalConfirm: { overflow: 'hidden' },
-    modalConfirmText: { fontFamily: FUENTES.display, fontWeight: '700', includeFontPadding: false },
+    modalConfirmText: {
+      fontFamily: FUENTES.display,
+      fontWeight: '700',
+      includeFontPadding: false,
+    },
 
-    modalPuntos: { alignSelf: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.25, shadowRadius: 40, elevation: 20 },
-    modalPuntosHandle: { alignItems: 'center', paddingBottom: 12 },
+    modalPuntos: {
+      alignSelf: 'center',
+      ...Shadows.dark.xl,
+    },
+    modalPuntosHandle: { alignItems: 'center', paddingBottom: 10 },
     modalPuntosHandleBar: {
-      width: 40, height: 4, borderRadius: 2,
+      width: 36,
+      height: 4,
+      borderRadius: 2,
     },
     modalPuntosTitle: {
       fontFamily: FUENTES.display,
       fontWeight: '700',
       includeFontPadding: false,
-      lineHeight: 24,
     },
     modalPuntosSubtitle: {
       fontFamily: FUENTES.regular,
       fontWeight: '400',
       includeFontPadding: false,
-      lineHeight: 18,
     },
   });
