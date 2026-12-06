@@ -1,4 +1,4 @@
-// screens/auth/PantallaNuevaContrasena.tsx - V2 RESPONSIVE 100%
+// screens/auth/PantallaNuevaContrasena.tsx - V4 (PKCE + logout delegado a App)
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet, Alert,
@@ -8,15 +8,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRoute, useNavigation } from '@react-navigation/native';
-import * as Linking from 'expo-linking';
+import { useNavigation } from '@react-navigation/native';
 
 import { Colores, useResponsive } from '../../lib/colores';
 import { supabase } from '../../lib/supabase';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { RootStackParamList } from '../../lib/tipos';
 
-// ✅ TIPADO DE NAVEGACIÓN
 type Navigation = {
     navigate: <T extends keyof RootStackParamList>(
         screen: T,
@@ -94,17 +92,15 @@ export default function PantallaNuevaContrasena() {
     const [cargando, setCargando] = useState(false);
     const [mostrarContrasena1, setMostrarContrasena1] = useState(false);
     const [mostrarContrasena2, setMostrarContrasena2] = useState(false);
-    const [tokenRecibido, setTokenRecibido] = useState<string | null>(null);
+    const [sesionActiva, setSesionActiva] = useState(false);
+    const [verificandoSesion, setVerificandoSesion] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [debugInfo, setDebugInfo] = useState<string>('Esperando acción...');
-    const [autenticado, setAutenticado] = useState(false);
-    const [reenviando, setReenviando] = useState(false);
+    const [debugInfo, setDebugInfo] = useState<string>('Verificando sesión...');
     const [emailUsuario, setEmailUsuario] = useState<string | null>(null);
 
     const { actualizarContrasena, resetearContrasena } = tiendaAutenticacion();
     const insets = useSafeAreaInsets();
     const navigation = useNavigation<Navigation>();
-    const route = useRoute();
 
     const responsive = useResponsive();
     const { width: screenWidth } = useWindowDimensions();
@@ -125,139 +121,80 @@ export default function PantallaNuevaContrasena() {
     const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
     // ============================================================
-    // ✅ RECIBIR TOKEN
+    // ✅ VERIFICAR SESIÓN
     // ============================================================
     useEffect(() => {
-        console.log('🔍 Pantalla NuevaContrasena montada');
-        console.log('📦 route.params:', route.params);
+        console.log('🔍 [NuevaContrasena] Montada, verificando sesión...');
 
-        const params = (route.params as { token?: string }) || {};
-        const tokenFromParams = params.token;
+        let montado = true;
 
-        if (tokenFromParams) {
-            console.log('🔑 Token recibido desde params:', tokenFromParams.substring(0, 30) + '...');
-            setTokenRecibido(tokenFromParams);
-            setError(null);
-            setDebugInfo('✅ Token recibido desde params');
-
+        const verificarSesion = async () => {
             try {
-                const parts = tokenFromParams.split('.');
-                if (parts.length === 3) {
-                    const payload = JSON.parse(atob(parts[1]));
-                    if (payload.email) {
-                        setEmailUsuario(payload.email);
-                        console.log('📧 Email extraído del token:', payload.email);
-                    }
+                const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+
+                if (sessionError) {
+                    console.error('❌ [NuevaContrasena] Error getSession:', sessionError);
+                }
+
+                if (!montado) return;
+
+                if (session) {
+                    console.log('✅ [NuevaContrasena] Sesión activa:', session.user.email);
+                    setSesionActiva(true);
+                    setEmailUsuario(session.user.email || null);
+                    setError(null);
+                    setDebugInfo('✅ Sesión activa. Ingresa tu nueva contraseña.');
+                } else {
+                    console.warn('⚠️ [NuevaContrasena] No hay sesión activa');
+                    setSesionActiva(false);
+                    setError('No hay una sesión de recuperación activa. Solicitá un nuevo enlace.');
+                    setDebugInfo('❌ Sin sesión');
                 }
             } catch (e) {
-                console.log('⚠️ No se pudo extraer email del token');
-            }
-
-            setDebugInfo('✅ Token recibido. Presiona "Actualizar contraseña" para continuar.');
-            return;
-        }
-
-        const verificarUrl = async () => {
-            try {
-                const url = await Linking.getInitialURL();
-                console.log('🔗 URL inicial (fallback):', url);
-                if (url) {
-                    let token: string | null = null;
-                    const hashMatch = url.match(/#access_token=([^&]+)/);
-                    if (hashMatch) token = hashMatch[1];
-                    if (!token) {
-                        const tokenMatch = url.match(/access_token=([^&]+)/);
-                        if (tokenMatch) token = tokenMatch[1];
-                    }
-                    if (token) {
-                        setTokenRecibido(token);
-                        setError(null);
-                        setDebugInfo('✅ Token recibido. Presiona "Actualizar contraseña" para continuar.');
-                    } else {
-                        setDebugInfo('⚠️ URL sin token');
-                    }
-                } else {
-                    setDebugInfo('ℹ️ Sin URL inicial');
+                console.error('❌ [NuevaContrasena] Error verificando sesión:', e);
+                if (montado) {
+                    setError('Error al verificar la sesión.');
+                    setDebugInfo('❌ Error de verificación');
                 }
-            } catch (error) {
-                console.error('❌ Error verificando URL:', error);
-                setDebugInfo('❌ Error en URL');
+            } finally {
+                if (montado) setVerificandoSesion(false);
             }
         };
 
-        if (!tokenFromParams) verificarUrl();
+        verificarSesion();
 
-        const subscription = Linking.addEventListener('url', (event) => {
-            console.log('🔗 Evento de deep link recibido:', event.url);
-            const url = event.url;
-            let token: string | null = null;
-            const hashMatch = url.match(/#access_token=([^&]+)/);
-            if (hashMatch) token = hashMatch[1];
-            if (!token) {
-                const tokenMatch = url.match(/access_token=([^&]+)/);
-                if (tokenMatch) token = tokenMatch[1];
-            }
-            if (token) {
-                setTokenRecibido(token);
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (!montado) return;
+
+            console.log('🔔 [NuevaContrasena] Auth event:', event, '| sesión:', !!session);
+
+            if (session) {
+                setSesionActiva(true);
+                setEmailUsuario(session.user.email || null);
                 setError(null);
-                setDebugInfo('✅ Token recibido. Presiona "Actualizar contraseña" para continuar.');
-            } else {
-                setDebugInfo('⚠️ Evento sin token');
+                setDebugInfo('✅ Sesión activa. Ingresa tu nueva contraseña.');
+            } else if (event === 'SIGNED_OUT') {
+                setSesionActiva(false);
+                setDebugInfo('⚠️ Sesión cerrada');
             }
         });
 
-        return () => subscription.remove();
+        return () => {
+            montado = false;
+            subscription.unsubscribe();
+        };
     }, []);
 
     // ============================================================
-    // ✅ AUTENTICAR CON TOKEN
+    // ✅ ANIMACIÓN INICIAL
     // ============================================================
-    const autenticarConToken = async (token: string): Promise<boolean> => {
-        try {
-            setDebugInfo('🔄 Autenticando...');
-            const { error } = await supabase.auth.setSession({
-                access_token: token,
-                refresh_token: '',
-            });
-
-            if (error) {
-                try {
-                    const { error: verifyError } = await supabase.auth.verifyOtp({
-                        token_hash: token,
-                        type: 'recovery',
-                    });
-                    if (verifyError) {
-                        if (
-                            verifyError.message.toLowerCase().includes('expired') ||
-                            verifyError.message.toLowerCase().includes('invalid')
-                        ) {
-                            setError('⏰ El enlace de recuperación ha expirado.');
-                            setDebugInfo('❌ Token expirado');
-                            return false;
-                        }
-                        setError('Token inválido o expirado. Solicita un nuevo enlace de recuperación.');
-                        setDebugInfo('❌ Token inválido');
-                        return false;
-                    }
-                    setAutenticado(true);
-                    setDebugInfo('✅ Autenticado correctamente');
-                    return true;
-                } catch {
-                    setError('Error al verificar el token. Solicita un nuevo enlace.');
-                    setDebugInfo('❌ Error en verificación');
-                    return false;
-                }
-            }
-
-            setAutenticado(true);
-            setDebugInfo('✅ Autenticado correctamente');
-            return true;
-        } catch {
-            setError('Error al autenticar');
-            setDebugInfo('❌ Error en autenticación');
-            return false;
-        }
-    };
+    useEffect(() => {
+        Animated.parallel([
+            Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+            Animated.timing(slideUpAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
+            Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 40, useNativeDriver: true }),
+        ]).start();
+    }, []);
 
     // ============================================================
     // ✅ REENVIAR ENLACE
@@ -275,7 +212,6 @@ export default function PantallaNuevaContrasena() {
             return;
         }
 
-        setReenviando(true);
         try {
             const resultado = await resetearContrasena(emailUsuario);
             if (resultado.success) {
@@ -291,21 +227,8 @@ export default function PantallaNuevaContrasena() {
             }
         } catch {
             Alert.alert('Error', 'No se pudo reenviar el enlace.');
-        } finally {
-            setReenviando(false);
         }
     };
-
-    // ============================================================
-    // ✅ ANIMACIÓN INICIAL
-    // ============================================================
-    useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
-            Animated.timing(slideUpAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
-            Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 40, useNativeDriver: true }),
-        ]).start();
-    }, []);
 
     // ============================================================
     // ✅ ACTUALIZAR CONTRASEÑA
@@ -328,9 +251,16 @@ export default function PantallaNuevaContrasena() {
             Alert.alert('Error', 'Las contraseñas no coinciden');
             return;
         }
-        if (!tokenRecibido) {
-            setDebugInfo('❌ Sin token');
-            Alert.alert('Error', 'No hay token de autenticación. Solicita un nuevo enlace de recuperación.');
+        if (!sesionActiva) {
+            setDebugInfo('❌ Sin sesión');
+            Alert.alert(
+                'Sin sesión activa',
+                'No hay una sesión de recuperación. ¿Querés que te reenviemos el enlace?',
+                [
+                    { text: 'Reenviar enlace', onPress: reenviarEnlace },
+                    { text: 'Cancelar', style: 'cancel', onPress: () => navigation.navigate('Login') },
+                ]
+            );
             return;
         }
 
@@ -338,30 +268,6 @@ export default function PantallaNuevaContrasena() {
         setCargando(true);
 
         try {
-            if (!autenticado) {
-                const authResult = await autenticarConToken(tokenRecibido);
-                if (!authResult) {
-                    setCargando(false);
-                    Alert.alert(
-                        '⏰ Enlace expirado',
-                        'El enlace de recuperación ha expirado o es inválido.\n\n¿Quieres reenviar un nuevo enlace a tu correo?',
-                        [
-                            { text: 'Reenviar enlace', onPress: reenviarEnlace },
-                            { text: 'Cancelar', style: 'cancel', onPress: () => navigation.navigate('Login') },
-                        ]
-                    );
-                    return;
-                }
-
-                const { data: { session } } = await supabase.auth.getSession();
-                if (!session) {
-                    setCargando(false);
-                    Alert.alert('Error', 'No se pudo establecer sesión. El token puede haber expirado.');
-                    return;
-                }
-                setAutenticado(true);
-            }
-
             setDebugInfo('🔄 Actualizando contraseña...');
             const resultado = await actualizarContrasena(nuevaContrasena);
             setCargando(false);
@@ -374,9 +280,10 @@ export default function PantallaNuevaContrasena() {
                     [
                         {
                             text: 'Iniciar sesión',
-                            onPress: () => {
-                                supabase.auth.signOut();
-                                navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+                            onPress: async () => {
+                                // 🔹 Solo cerramos sesión. App.tsx detecta !sesion
+                                //    y hace el reset a Login (ver useEffect de logout).
+                                await supabase.auth.signOut();
                             },
                         },
                     ]
@@ -392,9 +299,7 @@ export default function PantallaNuevaContrasena() {
         }
     };
 
-    const tokenValido =
-        tokenRecibido !== null && !error?.includes('expirado') && !error?.includes('expired');
-    const camposHabilitados = tokenValido && !cargando;
+    const camposHabilitados = sesionActiva && !cargando && !verificandoSesion;
 
     // ============================================================
     // RENDER
@@ -455,21 +360,19 @@ export default function PantallaNuevaContrasena() {
                                     estilos.subtitulo,
                                     {
                                         fontSize: tamanos.subtituloSize,
-                                        color: tokenValido ? Colores.verdeClaro : Colores.secundario,
+                                        color: sesionActiva ? Colores.verdeClaro : Colores.secundario,
                                     },
                                 ]}
                                 allowFontScaling={false}
                                 numberOfLines={2}
                             >
-                                {tokenValido
-                                    ? '✅ Token válido. Ingresa tu nueva contraseña.'
-                                    : error?.includes('expirado') || error?.includes('expired')
-                                        ? '⏰ El enlace ha expirado'
-                                        : tokenRecibido
-                                            ? '⚠️ Token inválido. Solicita un nuevo enlace.'
-                                            : '"Glaaaven! Actualizá tu clave!" 🧪'}
+                                {verificandoSesion
+                                    ? '⏳ Verificando sesión...'
+                                    : sesionActiva
+                                        ? '✅ Sesión válida. Ingresa tu nueva contraseña.'
+                                        : error || '⚠️ No hay sesión de recuperación activa.'}
                             </Text>
-                            {tokenValido && (
+                            {sesionActiva && (
                                 <Text
                                     style={[
                                         estilos.tokenInfo,
@@ -477,18 +380,7 @@ export default function PantallaNuevaContrasena() {
                                     ]}
                                     allowFontScaling={false}
                                 >
-                                    ✅ Token válido
-                                </Text>
-                            )}
-                            {error && (
-                                <Text
-                                    style={[
-                                        estilos.tokenInfo,
-                                        { fontSize: tamanos.debugSize + 2, color: Colores.secundario },
-                                    ]}
-                                    allowFontScaling={false}
-                                >
-                                    ⚠️ {error}
+                                    ✅ Sesión de recuperación activa
                                 </Text>
                             )}
                             {emailUsuario && (
@@ -643,13 +535,16 @@ export default function PantallaNuevaContrasena() {
                                     marginTop: tamanos.sectionGap + 12,
                                     borderRadius: tamanos.buttonRadius,
                                 },
-                                (!tokenValido || cargando) && { opacity: 0.5 },
+                                (!sesionActiva || cargando || verificandoSesion) && { opacity: 0.5 },
                             ]}
                             onPress={manejarActualizar}
-                            disabled={!tokenValido || cargando}
+                            disabled={!sesionActiva || cargando || verificandoSesion}
                             activeOpacity={0.8}
                             accessibilityRole="button"
-                            accessibilityState={{ disabled: !tokenValido || cargando, busy: cargando }}
+                            accessibilityState={{
+                                disabled: !sesionActiva || cargando || verificandoSesion,
+                                busy: cargando,
+                            }}
                         >
                             <LinearGradient
                                 colors={[Colores.frinkAmarillo, Colores.frinkAzul]}
@@ -673,38 +568,35 @@ export default function PantallaNuevaContrasena() {
                                             ]}
                                             allowFontScaling={false}
                                         >
-                                            {tokenValido ? 'Actualizar contraseña' : '⏳ Token inválido'}
+                                            {verificandoSesion
+                                                ? '⏳ Verificando...'
+                                                : sesionActiva
+                                                    ? 'Actualizar contraseña'
+                                                    : '⏳ Sin sesión'}
                                         </Text>
                                     </>
                                 )}
                             </LinearGradient>
                         </TouchableOpacity>
 
-                        {!tokenValido && tokenRecibido && (
+                        {!sesionActiva && !verificandoSesion && (
                             <TouchableOpacity
                                 style={[
                                     estilos.botonReenviar,
                                     { marginTop: tamanos.sectionGap, paddingVertical: 12 },
                                 ]}
                                 onPress={reenviarEnlace}
-                                disabled={reenviando}
                                 activeOpacity={0.7}
                                 accessibilityRole="button"
                             >
-                                {reenviando ? (
-                                    <ActivityIndicator size="small" color={Colores.frinkAzul} />
-                                ) : (
-                                    <>
-                                        <Ionicons
-                                            name="refresh-outline"
-                                            size={tamanos.iconSize - 2}
-                                            color={Colores.frinkAzul}
-                                        />
-                                        <Text style={estilos.botonReenviarTexto} allowFontScaling={false}>
-                                            Reenviar enlace de recuperación
-                                        </Text>
-                                    </>
-                                )}
+                                <Ionicons
+                                    name="refresh-outline"
+                                    size={tamanos.iconSize - 2}
+                                    color={Colores.frinkAzul}
+                                />
+                                <Text style={estilos.botonReenviarTexto} allowFontScaling={false}>
+                                    Reenviar enlace de recuperación
+                                </Text>
                             </TouchableOpacity>
                         )}
 

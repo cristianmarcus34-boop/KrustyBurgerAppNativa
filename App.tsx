@@ -6,6 +6,7 @@ import './setup.js';
 
 // ============================================================
 // 🚫 FILTRO DE ERRORES DE CONSOLA (SOLO EN PRODUCCIÓN)
+// En desarrollo dejamos pasar TODO para poder debuggear.
 // ============================================================
 const originalConsoleError = console.error;
 
@@ -606,16 +607,16 @@ function AppInterna() {
   }, [sesion, perfil?.id]);
 
   // ============================================================
-  // 🔄 REDIRECCIÓN AUTOMÁTICA AL CERRAR SESIÓN
+  // 🔄 REDIRECCIÓN AUTOMÁTICA AL CERRAR SESIÓN (→ Login)
   // ============================================================
   useEffect(() => {
     if (!sesion && !cargando && navigationRef.current && splashTerminado) {
       if (!yaReseteoPorLogout.current) {
         yaReseteoPorLogout.current = true;
-        console.log('🔄 [App] Reset por logout → Bienvenida');
+        console.log('🔄 [App] Reset por logout → Login');
         navigationRef.current.reset({
           index: 0,
-          routes: [{ name: 'Bienvenida' }],
+          routes: [{ name: 'Login' }],
         });
       }
     }
