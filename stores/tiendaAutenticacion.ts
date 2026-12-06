@@ -9,7 +9,7 @@ import { servicioEliminacionCuenta } from '../services/servicioEliminacionCuenta
 
 const STORAGE_UBICACION_KEY = '@ubicacion_seleccionada';
 const STORAGE_ULTIMO_USUARIO = '@ultimo_usuario_id';
-const STORAGE_TEMA_PREFERIDO = '@tema_preferido'; // 🆕
+const STORAGE_TEMA_PREFERIDO = '@tema_preferido';
 
 let notificacionService: any = null;
 
@@ -315,16 +315,13 @@ export const tiendaAutenticacion = create<EstadoAutenticacion>((set, get) => ({
       }
 
       try {
-        // ✅ Claves base que SIEMPRE preservamos (¡importante incluir el tema!)
         const keysToKeep = [
           STORAGE_ULTIMO_USUARIO,
           'carrito_krusty',
           STORAGE_UBICACION_KEY,
-          STORAGE_TEMA_PREFERIDO, // 🆕 PRESERVAR EL TEMA ELEGIDO
+          STORAGE_TEMA_PREFERIDO,
         ];
 
-        // 🆕 Preservar claves de onboarding y permisos POR USUARIO
-        // (para que los modales no reaparezcan al volver a entrar)
         const allKeys = await AsyncStorage.getAllKeys();
         const onboardingKeys = allKeys.filter(
           (k) =>
@@ -474,20 +471,6 @@ export const tiendaAutenticacion = create<EstadoAutenticacion>((set, get) => ({
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(correo)) {
         return { success: false, error: 'Ingresa un correo electrónico válido' };
-      }
-
-      const { data: perfil, error: errorPerfil } = await supabase
-        .from('perfiles')
-        .select('email')
-        .eq('email', correo)
-        .single();
-
-      if (errorPerfil || !perfil) {
-        return {
-          success: false,
-          errorType: 'not_found',
-          error: 'No existe una cuenta con este correo electrónico',
-        };
       }
 
       const { error } = await supabase.auth.resetPasswordForEmail(correo, {

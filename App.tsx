@@ -6,7 +6,6 @@ import './setup.js';
 
 // ============================================================
 // 🚫 FILTRO DE ERRORES DE CONSOLA (SOLO EN PRODUCCIÓN)
-// En desarrollo dejamos pasar TODO para poder debuggear.
 // ============================================================
 const originalConsoleError = console.error;
 
@@ -46,7 +45,7 @@ console.error = (...args: any[]) => {
 // 📦 IMPORTACIONES DE REACT Y NAVEGACIÓN
 // ============================================================
 import React, { useEffect, useRef, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, Alert } from 'react-native';
 import {
   NavigationContainer,
   NavigationContainerRef,
@@ -90,6 +89,11 @@ import { temaApp, HEADER_OPTIONS, HEADER_LEGAL_OPTIONS } from './config/tema';
 // 📦 TEMA (nuevo sistema claro/oscuro)
 // ============================================================
 import { ThemeProvider, useTema } from './lib/theme';
+
+// ============================================================
+// 📦 CLIENTE SUPABASE
+// ============================================================
+import { supabase } from './lib/supabase';
 
 // ============================================================
 // 📦 PANTALLAS - AUTENTICACIÓN
@@ -137,7 +141,6 @@ import PantallaConfiguracionEnvios from './screens/admin/PantallaConfiguracionEn
 import PantallaGestionRecompensas from './screens/admin/PantallaGestionRecompensas';
 import PantallaNotificacionesAdmin from './screens/admin/PantallaNotificacionesAdmin';
 import PantallaGestionHero from './screens/admin/PantallaGestionHero';
-// 🆕 NUEVA PANTALLA DE REPARTIDORES
 import PantallaRepartidores from './screens/admin/PantallaRepartidores';
 
 // ============================================================
@@ -153,8 +156,6 @@ import PantallaTransmision from './screens/repartidor/PantallaTransmision';
 
 // ============================================================
 // 🛡️ ERROR BOUNDARY GLOBAL
-// Captura cualquier crash de render y muestra el error real
-// en pantalla en vez de dejar la app en negro.
 // ============================================================
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -218,13 +219,11 @@ const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 // ============================================================
-// 🎬 BLOQUEAR EL SPLASH NATIVO HASTA QUE EL CUSTOM ESTÉ LISTO
+// 🎬 BLOQUEAR EL SPLASH NATIVO
 // ============================================================
 console.log('🟦 [Module] App.tsx cargado');
 
-ExpoSplashScreen.preventAutoHideAsync().catch(() => {
-  // Ignorar si ya estaba oculto (hot reload, etc)
-});
+ExpoSplashScreen.preventAutoHideAsync().catch(() => { });
 
 console.log('🟦 [Module] preventAutoHideAsync llamado');
 
@@ -307,14 +306,8 @@ function PestanasCliente() {
 function AppInterna() {
   console.log('🟩 [App] Componente App renderizó');
 
-  // ============================================================
-  // 🎨 TEMA (claro/oscuro/sistema)
-  // ============================================================
   const { tema, esOscuro } = useTema();
 
-  // ============================================================
-  // 🎨 CARGA DE FUENTES PERSONALIZADAS
-  // ============================================================
   const [fontsLoaded, fontError] = useFonts({
     Simpsonfont: require('./assets/fonts/Simpsonfont.ttf'),
   });
@@ -323,15 +316,9 @@ function AppInterna() {
     console.warn('⚠️ Error cargando Simpsonfont:', fontError);
   }
 
-  // ============================================================
-  // 🎬 ESTADOS DE ARRANQUE
-  // ============================================================
   const [splashTerminado, setSplashTerminado] = useState(false);
   const [tiempoMinimoCumplido, setTiempoMinimoCumplido] = useState(false);
 
-  // ============================================================
-  // 📦 STORES GLOBALES
-  // ============================================================
   const {
     sesion,
     cargando,
@@ -343,14 +330,8 @@ function AppInterna() {
 
   const { cargarCarrito } = tiendaCarrito();
 
-  // ============================================================
-  // 🔗 REFERENCIA DE NAVEGACIÓN
-  // ============================================================
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
 
-  // ============================================================
-  // ⏱️ REFS DE TIMERS
-  // ============================================================
   const minTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -644,12 +625,14 @@ function AppInterna() {
   }, [sesion, cargando, splashTerminado]);
 
   // ============================================================
-  // 🔗 MANEJAR DEEP LINKING
+  // 🔗 MANEJAR DEEP LINKING (PKCE)
   // ============================================================
   useEffect(() => {
     const handleDeepLink = async (event: any) => {
       const url = event.url;
       if (!url) return;
+
+      console.log('🔗 Evento de deep link recibido:', url);
 
       const navegarSeguro = (nombre: string, params?: any) => {
         setTimeout(() => {
@@ -675,6 +658,7 @@ function AppInterna() {
       };
 
       try {
+        // 1️⃣ Deep link de cupón
         const cuponMatch = url.match(/krustyburger:\/\/cupon\/(.+)/);
         if (cuponMatch) {
           const codigo = cuponMatch[1];
@@ -682,21 +666,51 @@ function AppInterna() {
           return;
         }
 
+        // 2️⃣ Deep link de recuperación de contraseña (PKCE)
         if (url.includes('nueva-contrasena')) {
-          const hashMatch = url.match(/#access_token=([^&]+)/);
-          const tokenMatch = url.match(/access_token=([^&]+)/);
-          const token = hashMatch?.[1] || tokenMatch?.[1] || null;
+          console.log('🔑 [DeepLink] URL de recuperación recibida:', url);
 
-          navegarSeguro('NuevaContrasena', token ? { token } : undefined);
+          // ✅ Extraer el code de la query string
+          const parsed = Linking.parse(url);
+          const code = parsed.queryParams?.code;
+
+          if (!code || typeof code !== 'string') {
+            console.warn('⚠️ [DeepLink] No se encontró code en la URL', parsed.queryParams);
+            Alert.alert(
+              'Enlace inválido',
+              'El enlace no contiene los datos necesarios. Solicitá uno nuevo.',
+            );
+            navegarSeguro('ResetPassword');
+            return;
+          }
+
+          console.log('🔐 [DeepLink] Canjeando code por sesión...');
+
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+
+          if (error) {
+            console.error('❌ [DeepLink] Error exchangeCode:', error);
+            Alert.alert(
+              'Enlace inválido',
+              'El enlace expiró o ya fue usado. Solicitá uno nuevo.',
+            );
+            navegarSeguro('ResetPassword');
+            return;
+          }
+
+          console.log('✅ [DeepLink] Sesión establecida:', !!data.session);
+
+          navegarSeguro('NuevaContrasena');
         }
       } catch (error) {
-        // Silencioso
+        console.error('❌ [DeepLink] Error inesperado:', error);
       }
     };
 
     const subscription = Linking.addEventListener('url', handleDeepLink);
 
     Linking.getInitialURL().then((url) => {
+      console.log('🔗 URL inicial (fallback):', url);
       if (url) handleDeepLink({ url });
     });
 
@@ -730,7 +744,6 @@ function AppInterna() {
               theme={themeAppKrusty}
               fallback={<View style={{ flex: 1, backgroundColor: tema.colors.fondo }} />}
             >
-              {/* 🛡️ ErrorBoundary envuelve al Navigator completo */}
               <ErrorBoundary>
                 <Stack.Navigator
                   screenOptions={{ headerShown: false }}
@@ -790,7 +803,6 @@ function AppInterna() {
                       />
                     </Stack.Group>
                   ) : esAdministrador ? (
-                    // 👑 ADMINISTRADOR
                     <Stack.Group>
                       <Stack.Screen name="PanelAdmin" component={PantallaPanelAdmin} />
                       <Stack.Screen name="GestionPedidos" component={PantallaGestionPedidos} />
@@ -838,7 +850,6 @@ function AppInterna() {
                         options={{ headerShown: false }}
                       />
 
-                      {/* 🆕 NUEVA PANTALLA DE REPARTIDORES */}
                       <Stack.Screen
                         name="Repartidores"
                         component={PantallaRepartidores}
@@ -908,7 +919,6 @@ function AppInterna() {
                       />
                     </Stack.Group>
                   ) : esRepartidor ? (
-                    // 🛵 REPARTIDOR
                     <Stack.Group>
                       <Stack.Screen name="Transmision" component={PantallaTransmision} />
                       <Stack.Screen
@@ -923,7 +933,6 @@ function AppInterna() {
                       />
                     </Stack.Group>
                   ) : (
-                    // 👤 CLIENTE AUTENTICADO
                     <Stack.Group>
                       <Stack.Screen name="Principal" component={PestanasCliente} />
                       <Stack.Screen

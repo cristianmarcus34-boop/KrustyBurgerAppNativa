@@ -1,7 +1,7 @@
 // screens/auth/PantallaResetPassword.tsx - V2 RESPONSIVE
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-    View, Text, TextInput, TouchableOpacity, StyleSheet, Alert,
+    View, Text, TextInput, TouchableOpacity, StyleSheet,
     ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
     Animated, Modal, useWindowDimensions,
 } from 'react-native';
@@ -19,7 +19,6 @@ interface TamanosReset {
     paddingTop: number;
     paddingBottom: number;
     maxFormWidth: number;
-    // Textos
     tituloSize: number;
     subtituloSize: number;
     labelSize: number;
@@ -27,7 +26,6 @@ interface TamanosReset {
     buttonTextSize: number;
     intentosSize: number;
     smallTextSize: number;
-    // Layout
     iconoSize: number;
     inputHeight: number;
     inputPaddingH: number;
@@ -37,7 +35,6 @@ interface TamanosReset {
     iconSize: number;
     sectionGap: number;
     backIconSize: number;
-    // Modal
     modalMaxWidth: number;
     modalPadding: number;
     modalIconContainerSize: number;
@@ -75,7 +72,6 @@ const calcularTamanosReset = (
     const sectionGap = isSmallPhone ? 12 : 16;
     const backIconSize = isDesktop ? 28 : isTablet ? 28 : isSmallPhone ? 22 : 24;
 
-    // Modal
     const modalMaxWidth = isDesktop ? 440 : isTablet ? 420 : 400;
     const modalPadding = isDesktop ? 28 : isTablet ? 26 : isSmallPhone ? 18 : 22;
     const modalIconContainerSize = isDesktop ? 92 : isTablet ? 88 : isSmallPhone ? 64 : 76;
@@ -239,8 +235,6 @@ export default function PantallaResetPassword(props: any) {
                 setBloqueado(true);
                 setTiempoRestante(3600);
                 mostrarModal('blocked', '⏳ Demasiados intentos', `Has excedido el límite de intentos.\n\n🔒 Bloqueado por 1 hora.\n\n📌 Consejos:\n• Espera 1 hora\n• Revisa SPAM\n• Abre el enlace desde tu TELÉFONO\n\n⏱️ ${formatearTiempo(3600)} restantes`, '🔒');
-            } else if (resultado.errorType === 'not_found') {
-                mostrarModal('error', '❌ Cuenta no encontrada', `No existe una cuenta con el correo:\n\n📬 ${correo}\n\n¿Quieres crear una cuenta nueva?`, '🔍');
             } else {
                 mostrarModal('error', '❌ Error al enviar', resultado.error || 'Ocurrió un error inesperado. Intenta nuevamente.', '⚠️');
             }
@@ -694,7 +688,6 @@ const estilos = StyleSheet.create({
     exitoSpam: { textAlign: 'center', marginTop: 8, opacity: 0.6, includeFontPadding: false },
     exitoImportante: { textAlign: 'center', marginTop: 12, fontWeight: 'bold', includeFontPadding: false },
 
-    // Modal
     modalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.7)',
