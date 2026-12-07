@@ -1,4 +1,4 @@
-// screens/auth/PantallaResetPassword.tsx - V2 RESPONSIVE
+// screens/auth/PantallaResetPassword.tsx - V3 (SPAM destacado)
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
@@ -43,6 +43,11 @@ interface TamanosReset {
     modalMessageSize: number;
     modalButtonTextSize: number;
     modalButtonPaddingV: number;
+    spamCardPadding: number;
+    spamCardRadius: number;
+    spamIconSize: number;
+    spamTitleSize: number;
+    spamTextSize: number;
 }
 
 const calcularTamanosReset = (
@@ -81,6 +86,13 @@ const calcularTamanosReset = (
     const modalButtonTextSize = isDesktop ? 17 : isTablet ? 16 : isSmallPhone ? 14 : 15;
     const modalButtonPaddingV = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 12 : 14;
 
+    // 🆕 Card de SPAM
+    const spamCardPadding = isDesktop ? 16 : isTablet ? 14 : isSmallPhone ? 12 : 14;
+    const spamCardRadius = isDesktop ? 14 : isSmallPhone ? 10 : 12;
+    const spamIconSize = isDesktop ? 24 : isTablet ? 22 : isSmallPhone ? 18 : 20;
+    const spamTitleSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12 : 13;
+    const spamTextSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 11 : 12;
+
     return {
         paddingHorizontal,
         paddingTop: 8,
@@ -110,6 +122,11 @@ const calcularTamanosReset = (
         modalMessageSize,
         modalButtonTextSize,
         modalButtonPaddingV,
+        spamCardPadding,
+        spamCardRadius,
+        spamIconSize,
+        spamTitleSize,
+        spamTextSize,
     };
 };
 
@@ -228,7 +245,12 @@ export default function PantallaResetPassword(props: any) {
         if (resultado.success) {
             setEnviado(true);
             setIntentos(0);
-            mostrarModal('success', '📧 ¡Correo enviado!', `Hemos enviado un enlace de recuperación a:\n\n📬 ${correo}\n\n📌 IMPORTANTE:\n• Abre el enlace desde tu TELÉFONO\n• Revisa tu carpeta de SPAM\n• El enlace expira en 1 hora`, '🎉');
+            mostrarModal(
+                'success',
+                '📧 ¡Correo enviado!',
+                `Hemos enviado un enlace de recuperación a:\n\n📬 ${correo}\n\n📌 IMPORTANTE:\n• Abre el enlace desde tu TELÉFONO\n• Si no lo ves, revisá la carpeta de SPAM o Promociones\n• El enlace expira en 1 hora`,
+                '🎉',
+            );
         } else {
             setIntentos(prev => prev + 1);
             if (resultado.errorType === 'rate_limit') {
@@ -504,18 +526,48 @@ export default function PantallaResetPassword(props: any) {
                                 >
                                     {correo}
                                 </Text>
-                                <Text
-                                    style={[estilos.exitoInstrucciones, { fontSize: tamanos.smallTextSize, color: Colores.frinkGris }]}
-                                    allowFontScaling={false}
+
+                                {/* 🆕 CARD DESTACADO DE SPAM */}
+                                <View
+                                    style={[
+                                        estilos.spamCard,
+                                        {
+                                            padding: tamanos.spamCardPadding,
+                                            borderRadius: tamanos.spamCardRadius,
+                                        },
+                                    ]}
                                 >
-                                    Revisa tu bandeja de entrada y sigue las instrucciones.
-                                </Text>
-                                <Text
-                                    style={[estilos.exitoSpam, { fontSize: tamanos.smallTextSize - 1, color: Colores.frinkAzul + '70' }]}
-                                    allowFontScaling={false}
-                                >
-                                    📌 Si no ves el correo, revisa tu carpeta de SPAM.
-                                </Text>
+                                    <View style={estilos.spamHeader}>
+                                        <View style={estilos.spamIconWrap}>
+                                            <Ionicons
+                                                name="mail-unread-outline"
+                                                size={tamanos.spamIconSize}
+                                                color={Colores.acento}
+                                            />
+                                        </View>
+                                        <Text
+                                            style={[
+                                                estilos.spamTitle,
+                                                { fontSize: tamanos.spamTitleSize, color: Colores.acento },
+                                            ]}
+                                            allowFontScaling={false}
+                                        >
+                                            ¿No ves el correo?
+                                        </Text>
+                                    </View>
+                                    <Text
+                                        style={[
+                                            estilos.spamText,
+                                            { fontSize: tamanos.spamTextSize, color: Colores.frinkGris },
+                                        ]}
+                                        allowFontScaling={false}
+                                    >
+                                        Revisá tu carpeta de <Text style={{ fontWeight: '700' }}>SPAM</Text> o{' '}
+                                        <Text style={{ fontWeight: '700' }}>Promociones</Text>. A veces los correos de
+                                        recuperación caen ahí.
+                                    </Text>
+                                </View>
+
                                 <Text
                                     style={[estilos.exitoImportante, { fontSize: tamanos.smallTextSize - 1, color: Colores.secundario }]}
                                     allowFontScaling={false}
@@ -687,6 +739,43 @@ const estilos = StyleSheet.create({
     exitoInstrucciones: { textAlign: 'center', marginTop: 12, opacity: 0.7, lineHeight: 20, includeFontPadding: false },
     exitoSpam: { textAlign: 'center', marginTop: 8, opacity: 0.6, includeFontPadding: false },
     exitoImportante: { textAlign: 'center', marginTop: 12, fontWeight: 'bold', includeFontPadding: false },
+
+    // 🆕 Card de SPAM
+    spamCard: {
+        width: '100%',
+        marginTop: 16,
+        backgroundColor: '#FFF8E1',
+        borderWidth: 1,
+        borderColor: Colores.acento + '40',
+        shadowColor: Colores.acento,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 6,
+        elevation: 2,
+    },
+    spamHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 6,
+    },
+    spamIconWrap: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: Colores.acento + '15',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    spamTitle: {
+        fontWeight: '700',
+        letterSpacing: 0.2,
+        includeFontPadding: false,
+    },
+    spamText: {
+        lineHeight: 18,
+        includeFontPadding: false,
+    },
 
     modalOverlay: {
         flex: 1,
