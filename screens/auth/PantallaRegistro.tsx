@@ -24,6 +24,10 @@ import { FUENTES } from '../../lib/fuentes';
 import { useToast, Toast } from '../../components/Toast';
 import { supabase } from '../../lib/supabase';
 
+// 🔧 TIPOS DE INSTANCIA PARA REFS (RN 0.88 + React 19)
+type TextInputInstance = React.ElementRef<typeof TextInput>;
+type ScrollViewInstance = React.ElementRef<typeof ScrollView>;
+
 const logoImage = require('../../assets/logo-krusty.png');
 const COLOR_TEXTO_SECUNDARIO = '#5F6368';
 const COLOR_TEXTO_DETALLE = '#687078';
@@ -330,11 +334,13 @@ export default function PantallaRegistro(props: any) {
   const slideUpAnim = useRef(new Animated.Value(50)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const enviandoRef = useRef(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const nombreInputRef = useRef<TextInput>(null);
-  const correoInputRef = useRef<TextInput>(null);
-  const telefonoInputRef = useRef<TextInput>(null);
-  const contrasenaInputRef = useRef<TextInput>(null);
+
+  // 🔧 REFS CON TIPO CORRECTO PARA RN 0.88
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const nombreInputRef = useRef<TextInputInstance>(null);
+  const correoInputRef = useRef<TextInputInstance>(null);
+  const telefonoInputRef = useRef<TextInputInstance>(null);
+  const contrasenaInputRef = useRef<TextInputInstance>(null);
 
   useEffect(() => {
     Animated.parallel([
@@ -410,7 +416,8 @@ export default function PantallaRegistro(props: any) {
       ];
       const primerCampoConError = camposEnOrden.find((campo) => errores[campo]);
       if (primerCampoConError) {
-        const refs: Record<Exclude<CampoRegistro, 'terminos'>, React.RefObject<TextInput | null>> = {
+        // 🔧 TIPO DEL RECORD CORREGIDO
+        const refs: Record<Exclude<CampoRegistro, 'terminos'>, React.RefObject<TextInputInstance | null>> = {
           nombre: nombreInputRef,
           correo: correoInputRef,
           telefono: telefonoInputRef,

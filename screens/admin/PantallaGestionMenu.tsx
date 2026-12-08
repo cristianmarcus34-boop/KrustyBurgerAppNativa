@@ -28,6 +28,9 @@ import { Producto } from '../../lib/tipos';
 import { Colores } from '../../lib/colores';
 import { formatearPrecio } from '../../lib/formateador';
 
+// 🔧 TIPO DE INSTANCIA PARA REFS (RN 0.88 + React 19)
+type ScrollViewInstance = React.ElementRef<typeof ScrollView>;
+
 // ============================================================
 // 🎨 SISTEMA DE DISEÑO - BLANCO Y ELEGANTE
 // ============================================================
@@ -136,7 +139,8 @@ export default function PantallaGestionMenu(props: any) {
   const slideUpAnim = useRef(new Animated.Value(30)).current;
   const [modalKey, setModalKey] = useState(0);
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  // 🔧 REF CON TIPO CORRECTO PARA RN 0.88
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     // ✅ Ya no pedimos permisos de galería: el Photo Picker del sistema

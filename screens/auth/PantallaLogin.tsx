@@ -38,6 +38,9 @@ import ModalPermisosEntrada from '../../components/ModalPermisosEntrada';
 
 WebBrowser.maybeCompleteAuthSession();
 
+// 🔧 TIPO DE INSTANCIA PARA REFS (RN 0.88 + React 19)
+type TextInputInstance = React.ElementRef<typeof TextInput>;
+
 const logoImage = require('../../assets/logo-krusty.png');
 const googleLogoImage = require('../../assets/google-g-logo.png');
 const COLOR_TEXTO_SECUNDARIO_LOGIN = '#5F6368';
@@ -200,8 +203,9 @@ export default function PantallaLogin(props: any) {
 
   const { iniciarSesion } = tiendaAutenticacion();
 
-  const correoInputRef = useRef<TextInput>(null);
-  const contrasenaInputRef = useRef<TextInput>(null);
+  // 🔧 REFS CON TIPO CORRECTO PARA RN 0.88
+  const correoInputRef = useRef<TextInputInstance>(null);
+  const contrasenaInputRef = useRef<TextInputInstance>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideUpAnim = useRef(new Animated.Value(50)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;

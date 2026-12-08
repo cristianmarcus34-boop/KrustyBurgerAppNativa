@@ -365,110 +365,6 @@ const construirColores = (colores: PaletaTema) => ({
 type SemanticColors = ReturnType<typeof construirColores>;
 
 // ============================================================
-// 🎊 CONFETI CON SKIA (LAZY LOAD)
-// ============================================================
-interface ConfetiParticle {
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    size: number;
-    color: string;
-    rotation: number;
-    rotationSpeed: number;
-}
-
-const ConfetiSkia: React.FC<{ activo: boolean }> = ({ activo }) => {
-    const [Skia, setSkia] = useState<any>(null);
-    const [particulas, setParticulas] = useState<ConfetiParticle[]>([]);
-    const frameRef = useRef<number | null>(null);
-
-    useEffect(() => {
-        if (!activo || Skia) return;
-        let mounted = true;
-        import('@shopify/react-native-skia')
-            .then((mod) => {
-                if (mounted) setSkia(mod);
-            })
-            .catch(() => { });
-        return () => {
-            mounted = false;
-        };
-    }, [activo, Skia]);
-
-    useEffect(() => {
-        if (!activo || !Skia) {
-            setParticulas([]);
-            return;
-        }
-
-        const coloresConfeti = ['#E53935', '#F5C518', '#43A047', '#1E88E5', '#FF6F00', '#8E24AA'];
-        const iniciales: ConfetiParticle[] = Array.from({ length: 40 }).map(() => ({
-            x: Math.random() * 300,
-            y: -20 - Math.random() * 100,
-            vx: (Math.random() - 0.5) * 4,
-            vy: 2 + Math.random() * 4,
-            size: 4 + Math.random() * 6,
-            color: coloresConfeti[Math.floor(Math.random() * coloresConfeti.length)],
-            rotation: Math.random() * Math.PI * 2,
-            rotationSpeed: (Math.random() - 0.5) * 0.3,
-        }));
-
-        setParticulas(iniciales);
-
-        let lastTime = Date.now();
-        const tick = () => {
-            const now = Date.now();
-            const dt = (now - lastTime) / 16;
-            lastTime = now;
-
-            setParticulas((prev) =>
-                prev
-                    .map((p) => ({
-                        ...p,
-                        x: p.x + p.vx * dt,
-                        y: p.y + p.vy * dt,
-                        rotation: p.rotation + p.rotationSpeed * dt,
-                        vy: p.vy + 0.15 * dt,
-                    }))
-                    .filter((p) => p.y < 400)
-            );
-
-            frameRef.current = requestAnimationFrame(tick);
-        };
-
-        frameRef.current = requestAnimationFrame(tick);
-
-        return () => {
-            if (frameRef.current) cancelAnimationFrame(frameRef.current);
-        };
-    }, [activo, Skia]);
-
-    if (!activo || !Skia || particulas.length === 0) return null;
-
-    const { Canvas, Group, Rect } = Skia;
-
-    return (
-        <Canvas style={{ position: 'absolute', width: 300, height: 400 }} pointerEvents="none">
-            <Group>
-                {particulas.map((p: ConfetiParticle, i: number) => (
-                    <Rect
-                        key={i}
-                        x={p.x}
-                        y={p.y}
-                        width={p.size}
-                        height={p.size * 0.6}
-                        color={p.color}
-                        transform={[{ rotate: p.rotation }]}
-                        origin={{ x: p.x + p.size / 2, y: p.y + p.size * 0.3 }}
-                    />
-                ))}
-            </Group>
-        </Canvas>
-    );
-};
-
-// ============================================================
 // 🚀 STEPS VISUALES
 // ============================================================
 const StepsBar: React.FC<{
@@ -3430,9 +3326,7 @@ export default function PantallaCheckout(props: any) {
                             },
                         ]}
                     >
-                        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 400, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
-                            <ConfetiSkia activo={mostrarModalExito} />
-                        </View>
+
 
                         <View style={[estilos.modalIconCircle, { backgroundColor: colores.success + '20', borderColor: colores.success + '40' }]}>
                             <Ionicons name="checkmark" size={tamanos.modalIconSize * 0.5} color={C.success} />
