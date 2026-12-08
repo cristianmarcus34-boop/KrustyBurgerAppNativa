@@ -1,4 +1,4 @@
-// screens/PantallaBienvenida.tsx - CON SIMPSONFONT (SIN TÍTULO/SUBTÍTULO)
+// screens/PantallaBienvenida.tsx - CON ONBOARDING POST-REGISTRO
 import React, { useEffect, useRef, useState } from 'react';
 import {
     View,
@@ -16,6 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colores, Sizes, getTematica } from '../lib/colores';
 import { FUENTES, TAMANOS_DISPLAY } from '../lib/fuentes';
+import { tiendaAutenticacion } from '../stores/tiendaAutenticacion';
+import OnboardingPerfilFlow from '../components/OnboardingPerfilFlow';
 
 const logoImage = require('../assets/logo-krusty.png');
 
@@ -24,7 +26,10 @@ export default function PantallaBienvenida({ navigation }: any) {
     const insets = useSafeAreaInsets();
     const temaClaro = getTematica('claro');
 
+    const { perfil, sesion, actualizarPerfil } = tiendaAutenticacion();
+
     const [featureExpandido, setFeatureExpandido] = useState<number | null>(null);
+    const [mostrarOnboarding, setMostrarOnboarding] = useState(false);
     const pantallaCompacta = winHeight - insets.top - insets.bottom < 650;
 
     // ✅ Animaciones
@@ -77,6 +82,19 @@ export default function PantallaBienvenida({ navigation }: any) {
         ]).start();
     }, []);
 
+    // ✅ Detectar registro reciente y disparar onboarding
+    useEffect(() => {
+        if (!sesion || !perfil?.id) return;
+
+        const creado = (perfil as any)?.created_at;
+        if (creado) {
+            const minutos = (Date.now() - new Date(creado).getTime()) / 60000;
+            if (minutos < 5) {
+                setMostrarOnboarding(true);
+            }
+        }
+    }, [sesion, perfil?.id]);
+
     const isTablet = winWidth >= 768;
     const isSmallPhone = winWidth < 375;
 
@@ -99,6 +117,17 @@ export default function PantallaBienvenida({ navigation }: any) {
             }
         } catch (error) {
             console.error("Error al abrir el enlace:", error);
+        }
+    };
+
+    // ✅ Handler para guardar datos del onboarding
+    const handleGuardarDatoOnboarding = async (
+        campo: 'telefono' | 'fecha_nacimiento',
+        valor: string,
+    ) => {
+        const resultado = await actualizarPerfil({ [campo]: valor } as any);
+        if (!resultado.success) {
+            throw new Error(resultado.error || 'No se pudo guardar');
         }
     };
 
@@ -192,7 +221,6 @@ export default function PantallaBienvenida({ navigation }: any) {
                                             />
                                         </View>
 
-                                        {/* ✅ TÍTULO DEL FEATURE CON SIMPSONFONT - MÁS CHICO */}
                                         <Text style={[
                                             estilos.featureTexto,
                                             {
@@ -212,7 +240,6 @@ export default function PantallaBienvenida({ navigation }: any) {
 
                                     {expandido && (
                                         <View style={estilos.featureDescContainer}>
-                                            {/* ✅ DESCRIPCIÓN CON FUENTE REGULAR - MÁS CHICA */}
                                             <Text style={[estilos.featureDesc, {
                                                 fontSize: isTablet ? 13 : 11,
                                                 color: Colores.textoOscuro,
@@ -230,7 +257,6 @@ export default function PantallaBienvenida({ navigation }: any) {
                                                 ]}
                                                 onPress={() => setFeatureExpandido(null)}
                                             >
-                                                {/* ✅ BOTÓN "ENTENDIDO" CON SIMPSONFONT - MÁS CHICO */}
                                                 <Text style={[estilos.featureDescBotonTexto, { fontSize: isTablet ? 13 : 11 }]}>
                                                     Entendido
                                                 </Text>
@@ -273,7 +299,6 @@ export default function PantallaBienvenida({ navigation }: any) {
                             end={{ x: 1, y: 0 }}
                         >
                             <Ionicons name="log-in" size={buttonTextSize} color={Colores.textoClaro} />
-                            {/* ✅ BOTÓN "INICIAR SESIÓN" CON SIMPSONFONT - MÁS CHICO */}
                             <Text style={[
                                 estilos.botonIngresarTexto,
                                 {
@@ -299,7 +324,6 @@ export default function PantallaBienvenida({ navigation }: any) {
                         activeOpacity={0.8}
                     >
                         <Ionicons name="person-add" size={buttonTextSize + 2} color={Colores.primario} />
-                        {/* ✅ BOTÓN "CREAR CUENTA" CON SIMPSONFONT - MÁS CHICO */}
                         <Text style={[
                             estilos.botonRegistroTexto,
                             {
@@ -368,6 +392,14 @@ export default function PantallaBienvenida({ navigation }: any) {
                     </View>
                 </Animated.View>
             </ScrollView>
+
+            {/* ✅ ONBOARDING POST-REGISTRO */}
+            <OnboardingPerfilFlow
+                visible={mostrarOnboarding}
+                perfil={perfil}
+                onCompletado={() => setMostrarOnboarding(false)}
+                onGuardarDato={handleGuardarDatoOnboarding}
+            />
         </View>
     );
 }
@@ -473,7 +505,6 @@ const estilos = StyleSheet.create({
         alignItems: 'center',
         flexShrink: 0,
     },
-    // ✅ TÍTULO DEL FEATURE CON SIMPSONFONT
     featureTexto: {
         fontFamily: FUENTES.display,
         fontWeight: '400',
@@ -487,7 +518,6 @@ const estilos = StyleSheet.create({
         borderTopWidth: 1,
         borderTopColor: Colores.fondoClaro,
     },
-    // ✅ DESCRIPCIÓN CON FUENTE REGULAR
     featureDesc: {
         fontFamily: FUENTES.regular,
         color: Colores.textoOscuro,
@@ -500,7 +530,6 @@ const estilos = StyleSheet.create({
         marginBottom: 2,
         borderRadius: Sizes.radius.full,
     },
-    // ✅ BOTÓN "ENTENDIDO" CON SIMPSONFONT
     featureDescBotonTexto: {
         fontFamily: FUENTES.display,
         fontWeight: '400',
@@ -534,7 +563,6 @@ const estilos = StyleSheet.create({
         paddingHorizontal: 20,
         minHeight: 48,
     },
-    // ✅ BOTÓN "INICIAR SESIÓN" CON SIMPSONFONT
     botonIngresarTexto: {
         fontFamily: FUENTES.display,
         fontWeight: '400',
@@ -559,7 +587,6 @@ const estilos = StyleSheet.create({
         shadowRadius: 4,
         elevation: 2,
     },
-    // ✅ BOTÓN "CREAR CUENTA" CON SIMPSONFONT
     botonRegistroTexto: {
         fontFamily: FUENTES.display,
         fontWeight: '400',
@@ -572,13 +599,11 @@ const estilos = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 8,
     },
-    // ✅ BOTÓN "INVITADO" CON FUENTE REGULAR
     botonInvitadoTexto: {
         fontFamily: FUENTES.regular,
         color: Colores.textoGris,
         textDecorationLine: 'underline',
         fontWeight: '400',
-
     },
 
     // ============================================================

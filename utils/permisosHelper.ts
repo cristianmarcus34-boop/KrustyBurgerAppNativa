@@ -87,3 +87,24 @@ export async function solicitarPermisosCompletosApp(userId: string) {
         console.error('❌ [permisosHelper] Error solicitando permisos:', error);
     }
 }
+
+/**
+ * ✅ NUEVO: Verifica si el usuario ya tiene los permisos concedidos,
+ * sin volver a pedirlos. Útil para mostrar u ocultar el modal previo.
+ */
+export async function verificarPermisosActuales(): Promise<{
+    notificaciones: boolean;
+    ubicacion: boolean;
+}> {
+    try {
+        const notifConcedida = await notificacionService.tienePermisos();
+        const { status: fgStatus } = await Location.getForegroundPermissionsAsync();
+        return {
+            notificaciones: notifConcedida,
+            ubicacion: fgStatus === 'granted',
+        };
+    } catch (error) {
+        console.error('❌ [permisosHelper] Error verificando permisos:', error);
+        return { notificaciones: false, ubicacion: false };
+    }
+}

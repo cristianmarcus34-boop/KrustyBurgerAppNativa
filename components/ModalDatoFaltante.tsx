@@ -1,10 +1,4 @@
 // components/ModalDatoFaltante.tsx
-// Modal reutilizable para pedir datos faltantes del perfil:
-// - teléfono
-// - dirección
-// - cumpleaños
-// - bienvenida
-
 import React, { useEffect, useState } from 'react';
 import {
     Modal,
@@ -36,13 +30,11 @@ interface Props {
     visible: boolean;
     tipo: TipoDatoFaltante;
     nombreUsuario?: string;
-    /** Texto pre-cargado (por ej. teléfono que ya tenía) */
     valorInicial?: string;
-    /** Si es true, no se muestra el botón "Ahora no" */
     obligatorio?: boolean;
-    /** Callback con el valor ingresado */
+    pasoActual?: number;
+    totalPasos?: number;
     onGuardar: (valor: string) => Promise<void> | void;
-    /** Callback si el usuario toca "Ahora no" o "Saltar" */
     onSaltar?: () => void;
 }
 
@@ -59,14 +51,13 @@ const CONFIG: Record<TipoDatoFaltante, {
     keyboardType: 'default' | 'phone-pad' | 'number-pad' | 'numeric' | 'numbers-and-punctuation';
     textoGuardar: string;
     textoSaltar?: string;
-    /** Formato especial (ej: cumpleaños DD/MM/AAAA) */
     formatoEspecial?: 'cumpleanos';
 }> = {
     bienvenida: {
         icono: 'sparkles',
         emoji: '🎉',
         titulo: (nombre) => `¡Hola, ${nombre}!`,
-        subtitulo: 'Vamos a completar 2 cosas rápidas para que puedas pedir sin problemas.',
+        subtitulo: 'Solo te vamos a pedir 2 datos para que puedas pedir sin problemas: tu WhatsApp y tu dirección.',
         placeholder: '',
         keyboardType: 'default',
         textoGuardar: 'Empezar',
@@ -76,42 +67,39 @@ const CONFIG: Record<TipoDatoFaltante, {
         icono: 'logo-whatsapp',
         emoji: '📱',
         titulo: 'Tu WhatsApp',
-        subtitulo: 'Lo usamos para avisarte cuando tu pedido salga del local. Sin spam.',
+        subtitulo: 'Lo usamos para avisarte cuando tu pedido salga del local y cuando el repartidor esté cerca. Sin spam.',
         placeholder: '11 1234 5678',
         keyboardType: 'phone-pad',
-        textoGuardar: 'Guardar',
+        textoGuardar: 'Guardar WhatsApp',
         textoSaltar: 'Ahora no',
     },
     direccion: {
         icono: 'location',
         emoji: '📍',
         titulo: '¿Dónde te lo llevamos?',
-        subtitulo: 'Podés usar tu ubicación actual o escribirla. La guardamos para la próxima.',
+        subtitulo: 'Guardamos tu dirección para la próxima. Podés cambiarla cuando quieras desde tu perfil.',
         placeholder: 'Calle y número',
         keyboardType: 'default',
-        textoGuardar: 'Guardar',
+        textoGuardar: 'Guardar dirección',
         textoSaltar: 'Más tarde',
     },
     cumpleanos: {
         icono: 'gift',
         emoji: '🎂',
         titulo: '¿Cuándo es tu cumple?',
-        subtitulo: 'Ese día te mandamos una burger gratis. Palabra de Krusty.',
+        subtitulo: 'Ese día te mandamos un saludo especial y un regalito sorpresa. Palabra de Krusty.',
         placeholder: 'DD/MM/AAAA (ej: 14/05/1990)',
-        keyboardType: 'numbers-and-punctuation',  // ✅ permite "/"
-        textoGuardar: 'Guardar',
+        keyboardType: 'numbers-and-punctuation',
+        textoGuardar: 'Guardar cumpleaños',
         textoSaltar: 'Saltar',
         formatoEspecial: 'cumpleanos',
     },
 };
 
 // ============================================================
-// 🛠️ HELPERS DE FORMATO
+// 🛠️ HELPERS
 // ============================================================
 
-/**
- * Auto-formatea el input de cumpleaños a DD/MM/AAAA.
- */
 const formatearInputCumpleanos = (texto: string): string => {
     const digitos = texto.replace(/\D/g, '').slice(0, 8);
     if (digitos.length <= 2) return digitos;
@@ -119,9 +107,6 @@ const formatearInputCumpleanos = (texto: string): string => {
     return `${digitos.slice(0, 2)}/${digitos.slice(2, 4)}/${digitos.slice(4)}`;
 };
 
-/**
- * Valida un cumpleaños DD/MM/AAAA como fecha real no futura.
- */
 const esCumpleanosValido = (valor: string): boolean => {
     return parsearCumpleanosDDMMAAAA(valor) !== null;
 };
@@ -136,6 +121,8 @@ export default function ModalDatoFaltante({
     nombreUsuario = '',
     valorInicial = '',
     obligatorio = false,
+    pasoActual,
+    totalPasos,
     onGuardar,
     onSaltar,
 }: Props) {
@@ -145,8 +132,8 @@ export default function ModalDatoFaltante({
     const config = CONFIG[tipo];
     const esBienvenida = tipo === 'bienvenida';
     const esCumpleanos = config.formatoEspecial === 'cumpleanos';
+    const mostrarProgreso = typeof pasoActual === 'number' && typeof totalPasos === 'number' && totalPasos > 1;
 
-    // Resetear el valor cada vez que se abre el modal
     useEffect(() => {
         if (visible) {
             setValor(valorInicial);
@@ -154,7 +141,6 @@ export default function ModalDatoFaltante({
         }
     }, [visible, valorInicial]);
 
-    // Handler del cambio de texto (con formato especial si aplica)
     const handleChangeText = (texto: string) => {
         if (esCumpleanos) {
             setValor(formatearInputCumpleanos(texto));
@@ -166,7 +152,6 @@ export default function ModalDatoFaltante({
     const handleGuardar = async () => {
         if (guardando) return;
 
-        // Validaciones
         if (!esBienvenida) {
             const limpio = valor.trim();
             if (tipo === 'telefono' && limpio.length < 6) {
@@ -220,6 +205,23 @@ export default function ModalDatoFaltante({
                         contentContainerStyle={styles.scroll}
                         keyboardShouldPersistTaps="handled"
                     >
+                        {/* ─── INDICADOR DE PROGRESO ─── */}
+                        {mostrarProgreso && (
+                            <View style={styles.progresoContainer}>
+                                <View style={styles.progresoBarraFondo}>
+                                    <View
+                                        style={[
+                                            styles.progresoBarraRelleno,
+                                            { width: `${(pasoActual / totalPasos) * 100}%` },
+                                        ]}
+                                    />
+                                </View>
+                                <Text style={styles.progresoTexto} allowFontScaling={false}>
+                                    Paso {pasoActual} de {totalPasos}
+                                </Text>
+                            </View>
+                        )}
+
                         {/* ─── ÍCONO ─── */}
                         <View style={styles.iconContainer}>
                             <LinearGradient
@@ -247,7 +249,7 @@ export default function ModalDatoFaltante({
                             {config.subtitulo}
                         </Text>
 
-                        {/* ─── INPUT (solo si NO es bienvenida) ─── */}
+                        {/* ─── INPUT ─── */}
                         {!esBienvenida && (
                             <View style={styles.inputContainer}>
                                 <TextInput
@@ -301,7 +303,7 @@ export default function ModalDatoFaltante({
                             </LinearGradient>
                         </TouchableOpacity>
 
-                        {/* ─── BOTÓN SALTAR (solo si no es obligatorio) ─── */}
+                        {/* ─── BOTÓN SALTAR (discreto) ─── */}
                         {!obligatorio && config.textoSaltar && (
                             <TouchableOpacity
                                 style={styles.botonSaltar}
@@ -316,9 +318,12 @@ export default function ModalDatoFaltante({
 
                         {/* ─── FOOTER INFO ─── */}
                         {!esBienvenida && (
-                            <Text style={styles.footerInfo} allowFontScaling={false}>
-                                🔒 Tus datos se guardan encriptados y no los compartimos.
-                            </Text>
+                            <View style={styles.footerContainer}>
+                                <Ionicons name="lock-closed" size={11} color={DISENO.colors.textTertiary} />
+                                <Text style={styles.footerInfo} allowFontScaling={false}>
+                                    Tus datos se guardan encriptados y no los compartimos con nadie.
+                                </Text>
+                            </View>
                         )}
                     </ScrollView>
                 </View>
@@ -353,6 +358,30 @@ const styles = StyleSheet.create({
     scroll: {
         padding: 24,
         alignItems: 'center',
+    },
+    progresoContainer: {
+        width: '100%',
+        marginBottom: 18,
+        alignItems: 'center',
+        gap: 6,
+    },
+    progresoBarraFondo: {
+        width: '100%',
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: DISENO.colors.border,
+        overflow: 'hidden',
+    },
+    progresoBarraRelleno: {
+        height: '100%',
+        borderRadius: 2,
+        backgroundColor: DISENO.colors.accent,
+    },
+    progresoTexto: {
+        fontFamily: FUENTES.regular,
+        fontSize: 10,
+        color: DISENO.colors.textTertiary,
+        includeFontPadding: false,
     },
     iconContainer: {
         marginBottom: 16,
@@ -451,14 +480,23 @@ const styles = StyleSheet.create({
         fontSize: 13,
         color: DISENO.colors.textSecondary,
         includeFontPadding: false,
+        textDecorationLine: 'underline',
+    },
+    footerContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        marginTop: 12,
+        paddingHorizontal: 12,
     },
     footerInfo: {
         fontFamily: FUENTES.regular,
         fontSize: 10.5,
         color: DISENO.colors.textTertiary,
         textAlign: 'center',
-        marginTop: 12,
         lineHeight: 15,
         includeFontPadding: false,
+        flexShrink: 1,
     },
 });

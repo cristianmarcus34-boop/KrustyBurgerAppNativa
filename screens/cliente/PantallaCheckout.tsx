@@ -1,4 +1,4 @@
-// screens/cliente/PantallaCheckout.tsx - V8 (Modo oscuro + Lazy Skia + Lazy Mapa)
+// screens/cliente/PantallaCheckout.tsx - V9 (Modal de permisos amigable)
 import React, { useState, useRef, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import {
     View,
@@ -53,6 +53,7 @@ import BotonUsarMiUbicacion from '../../components/BotonUsarMiUbicacion';
 import { DireccionNormalizada } from '../../utils/ubicacionHelper';
 import { solicitarPermisosCompletosApp } from '../../utils/permisosHelper';
 import ModalDatoFaltante from '../../components/ModalDatoFaltante';
+import ModalPermisosCheckout from '../../components/ModalPermisosCheckout';
 
 const MapaSelector = lazy(() => import('../../components/Mapa'));
 
@@ -339,7 +340,7 @@ const obtenerDireccionDesdeCoordenadas = async (lat: number, lng: number): Promi
 };
 
 // ============================================================
-// 🎨 COLORES SEMÁNTICOS (dinámicos)
+// 🎨 COLORES SEMÁNTICOS
 // ============================================================
 const construirColores = (colores: PaletaTema) => ({
     bg: colores.fondo,
@@ -515,7 +516,6 @@ export default function PantallaCheckout(props: any) {
     const insets = useSafeAreaInsets();
     const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
-    // ✅ TEMA
     const colores = useColores();
     const estilos = useMemo(() => crearEstilos(colores), [colores]);
     const C = useMemo(() => construirColores(colores), [colores]);
@@ -574,6 +574,10 @@ export default function PantallaCheckout(props: any) {
     const [mostrarModalTransferencia, setMostrarModalTransferencia] = useState(false);
     const [pedidoIdTransferencia, setPedidoIdTransferencia] = useState<number | null>(null);
     const [mostrarModalTelefono, setMostrarModalTelefono] = useState(false);
+
+    // 🆕 Modal de permisos amigable
+    const [mostrarModalPermisosCheckout, setMostrarModalPermisosCheckout] = useState(false);
+    const [permisosOmitidos, setPermisosOmitidos] = useState(false);
 
     const [mostrarMapa, setMostrarMapa] = useState(false);
     const [ubicacionSeleccionada, setUbicacionSeleccionada] = useState<{
@@ -1169,29 +1173,10 @@ export default function PantallaCheckout(props: any) {
         }
     };
 
-    const confirmarPedido = async () => {
+    // 🆕 Lógica central de crear pedido (sin chequeo de permisos)
+    const ejecutarCreacionPedido = async () => {
         if (!sesion || !perfil?.id) {
             Alert.alert('Iniciá sesión', 'Necesitás una cuenta para confirmar el pedido.');
-            return;
-        }
-
-        const tieneNotif = await notificacionService.tienePermisos();
-        const { status: locStatus } = await Location.getForegroundPermissionsAsync();
-
-        if (!tieneNotif || locStatus !== 'granted') {
-            Alert.alert(
-                '📍 Permisos necesarios para el envío',
-                'Para enviarte alertas en tiempo real y rastrear tu pedido, necesitamos que habilites las notificaciones y la ubicación.',
-                [
-                    { text: 'Cancelar', style: 'cancel' },
-                    {
-                        text: 'Activar ahora',
-                        onPress: async () => {
-                            await solicitarPermisosCompletosApp(perfil.id);
-                        },
-                    },
-                ],
-            );
             return;
         }
 
@@ -1290,7 +1275,7 @@ export default function PantallaCheckout(props: any) {
             return;
         }
 
-        // ✅ Notificar admins (silencioso: nunca rompe el flujo del pedido)
+        // ✅ Notificar admins
         try {
             await notificacionService.notificarAdminsNuevoPedido({
                 id: pedidoId,
@@ -1303,7 +1288,7 @@ export default function PantallaCheckout(props: any) {
             console.warn('⚠️ Error notificando admins (no rompe el flujo):', err);
         }
 
-        // ✅ Notificar al cliente (silencioso: nunca rompe el flujo del pedido)
+        // ✅ Notificar al cliente
         try {
             await notificacionService.enviarNotificacionAUsuario(
                 perfil.id,
@@ -1318,7 +1303,7 @@ export default function PantallaCheckout(props: any) {
             console.warn('⚠️ Error notificando al cliente (no rompe el flujo):', err);
         }
 
-        // ✅ Finalizar cupón (silencioso: nunca rompe el flujo)
+        // ✅ Finalizar cupón
         if (cuponAplicado?.id && perfil?.id) {
             try {
                 await cuponService.finalizarCuponPedido(cuponAplicado.id, perfil.id, pedidoId);
@@ -1368,7 +1353,30 @@ export default function PantallaCheckout(props: any) {
             setMostrarModalExito(false);
             props.navigation.replace('Seguimiento', { pedidoId });
         }, 2800);
+    };
 
+    // ✅ confirmarPedido: chequea permisos y abre el modal amigable
+    const confirmarPedido = async () => {
+        if (!sesion || !perfil?.id) {
+            Alert.alert('Iniciá sesión', 'Necesitás una cuenta para confirmar el pedido.');
+            return;
+        }
+
+        // Si el usuario ya omitió los permisos antes, saltamos el chequeo
+        if (permisosOmitidos) {
+            await ejecutarCreacionPedido();
+            return;
+        }
+
+        const tieneNotif = await notificacionService.tienePermisos();
+        const { status: locStatus } = await Location.getForegroundPermissionsAsync();
+
+        if (!tieneNotif || locStatus !== 'granted') {
+            setMostrarModalPermisosCheckout(true);
+            return;
+        }
+
+        await ejecutarCreacionPedido();
     };
 
     const cerrarModalTransferencia = () => {
@@ -1459,9 +1467,7 @@ export default function PantallaCheckout(props: any) {
                 end={{ x: 1, y: 1 }}
             />
 
-
-
-            {/* 🎯 HEADER FLOTANTE (encima del scroll) */}
+            {/* HEADER FLOTANTE */}
             <View
                 style={{
                     position: 'absolute',
@@ -1473,7 +1479,6 @@ export default function PantallaCheckout(props: any) {
                 }}
                 pointerEvents="box-none"
             >
-                {/* Gradiente del header */}
                 <LinearGradient
                     colors={[C.accent, C.accentSecondary]}
                     style={{
@@ -1493,7 +1498,6 @@ export default function PantallaCheckout(props: any) {
                     end={{ x: 1, y: 1 }}
                 />
 
-                {/* Fila del header */}
                 <View
                     style={[
                         estilos.header,
@@ -1522,7 +1526,6 @@ export default function PantallaCheckout(props: any) {
                     <View style={{ width: tamanos.backIconSize + 16 }} />
                 </View>
 
-                {/* STEPS (dentro del header flotante) */}
                 <View
                     style={[
                         estilos.stepsContainer,
@@ -1558,7 +1561,6 @@ export default function PantallaCheckout(props: any) {
                     {
                         paddingHorizontal: tamanos.paddingHorizontal,
                         paddingBottom: insets.bottom + 120,
-                        // 🎯 paddingTop = altura del header flotante + un margen extra
                         paddingTop: insets.top + tamanos.headerTopPadding + 100 + tamanos.headerBottomPadding + 20,
                     },
                 ]}
@@ -3100,7 +3102,7 @@ export default function PantallaCheckout(props: any) {
                                         fontFamily: FUENTES.display,
                                         fontSize: tamanos.resumenValorSize,
                                         color: C.success,
-                                        fontWeight: '700',
+                                        fontWeight: '600',
                                         includeFontPadding: false,
                                     }}
                                     allowFontScaling={false}
@@ -3112,23 +3114,27 @@ export default function PantallaCheckout(props: any) {
 
                         {descuentoPuntos > 0 && (
                             <View style={[estilos.summaryRow, { marginTop: 6 }]}>
-                                <Text
-                                    style={{
-                                        fontFamily: FUENTES.regular,
-                                        fontSize: tamanos.resumenTextSize,
-                                        color: C.success,
-                                        includeFontPadding: false,
-                                    }}
-                                    allowFontScaling={false}
-                                >
-                                    Descuento por puntos
-                                </Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="star-outline" size={14} color={C.success} />
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.regular,
+                                            fontSize: tamanos.resumenTextSize,
+                                            color: C.success,
+                                            marginLeft: 6,
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                    >
+                                        Descuento por puntos
+                                    </Text>
+                                </View>
                                 <Text
                                     style={{
                                         fontFamily: FUENTES.display,
                                         fontSize: tamanos.resumenValorSize,
                                         color: C.success,
-                                        fontWeight: '700',
+                                        fontWeight: '600',
                                         includeFontPadding: false,
                                     }}
                                     allowFontScaling={false}
@@ -3140,23 +3146,27 @@ export default function PantallaCheckout(props: any) {
 
                         {descuentoCuponUI > 0 && (
                             <View style={[estilos.summaryRow, { marginTop: 6 }]}>
-                                <Text
-                                    style={{
-                                        fontFamily: FUENTES.regular,
-                                        fontSize: tamanos.resumenTextSize,
-                                        color: C.success,
-                                        includeFontPadding: false,
-                                    }}
-                                    allowFontScaling={false}
-                                >
-                                    Descuento cupón {cuponAplicado?.codigo ? `(${cuponAplicado.codigo})` : ''}
-                                </Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="ticket-outline" size={14} color={C.success} />
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.regular,
+                                            fontSize: tamanos.resumenTextSize,
+                                            color: C.success,
+                                            marginLeft: 6,
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                    >
+                                        Descuento cupón
+                                    </Text>
+                                </View>
                                 <Text
                                     style={{
                                         fontFamily: FUENTES.display,
                                         fontSize: tamanos.resumenValorSize,
                                         color: C.success,
-                                        fontWeight: '700',
+                                        fontWeight: '600',
                                         includeFontPadding: false,
                                     }}
                                     allowFontScaling={false}
@@ -3166,49 +3176,43 @@ export default function PantallaCheckout(props: any) {
                             </View>
                         )}
 
-                        <View style={[estilos.summaryRow, { marginTop: 6 }]}>
-                            <Text
-                                style={{
-                                    fontFamily: FUENTES.regular,
-                                    fontSize: tamanos.resumenTextSize,
-                                    color: C.textSec,
-                                    includeFontPadding: false,
-                                }}
-                                allowFontScaling={false}
-                            >
-                                Costo de envío
-                            </Text>
-                            <Text
-                                style={{
-                                    fontFamily: FUENTES.display,
-                                    fontSize: tamanos.resumenValorSize,
-                                    color: tipoEntrega === 'retiro' || envioGratisAplicado ? C.success : C.text,
-                                    fontWeight: '600',
-                                    includeFontPadding: false,
-                                }}
-                                allowFontScaling={false}
-                            >
-                                {tipoEntrega === 'retiro'
-                                    ? 'GRATIS'
-                                    : envioGratisAplicado
+                        {tipoEntrega === 'domicilio' && (
+                            <View style={[estilos.summaryRow, { marginTop: 6 }]}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="bicycle-outline" size={14} color={C.textSec} />
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.regular,
+                                            fontSize: tamanos.resumenTextSize,
+                                            color: C.textSec,
+                                            marginLeft: 6,
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                    >
+                                        Envío
+                                    </Text>
+                                </View>
+                                <Text
+                                    style={{
+                                        fontFamily: FUENTES.display,
+                                        fontSize: tamanos.resumenValorSize,
+                                        color: envioGratisAplicado || envioGratisCupon ? C.success : C.text,
+                                        fontWeight: '600',
+                                        includeFontPadding: false,
+                                    }}
+                                    allowFontScaling={false}
+                                >
+                                    {envioGratisAplicado || envioGratisCupon
                                         ? 'GRATIS'
-                                        : envioGratisCupon
-                                            ? 'GRATIS (cupón)'
-                                            : ubicacionSeleccionada
-                                                ? envioDisponible
-                                                    ? formatearPrecio(costoEnvioCalculado)
-                                                    : 'No disponible'
-                                                : '—'}
-                            </Text>
-                        </View>
+                                        : calculandoEnvio
+                                        ? 'Calculando...'
+                                        : formatearPrecio(costoEnvioCalculado)}
+                                </Text>
+                            </View>
+                        )}
 
-                        <View
-                            style={[
-                                estilos.summaryRow,
-                                estilos.summaryTotal,
-                                { marginTop: 12, paddingTop: 12, borderTopColor: colores.border },
-                            ]}
-                        >
+                        <View style={[estilos.summaryRow, estilos.summaryTotal, { borderTopColor: colores.border, marginTop: 10, paddingTop: 10 }]}>
                             <Text
                                 style={{
                                     fontFamily: FUENTES.display,
@@ -3237,33 +3241,29 @@ export default function PantallaCheckout(props: any) {
                     </View>
                 </Animated.View>
 
-                {/* ✅ CONFIRMAR */}
+                {/* 🚀 BOTÓN CONFIRMAR */}
                 <Animated.View
                     style={{
                         opacity: fadeAnim,
                         transform: [{ translateY: slideUpAnim }],
-                        marginTop: 8,
                     }}
                 >
                     <TouchableOpacity
                         style={[
-                            estilos.confirmButton,
+                            estilos.botonConfirmar,
                             {
+                                paddingVertical: tamanos.botonPaddingV,
                                 borderRadius: tamanos.botonRadius,
-                                opacity: cargando ? 0.6 : 1,
                                 shadowColor: C.accent,
                             },
                         ]}
                         onPress={confirmarPedido}
                         disabled={cargando}
-                        activeOpacity={0.85}
+                        activeOpacity={0.9}
                     >
                         <LinearGradient
                             colors={[C.accent, C.accentSecondary]}
-                            style={[
-                                estilos.confirmButtonGradient,
-                                { paddingVertical: tamanos.botonPaddingV },
-                            ]}
+                            style={estilos.botonGradient}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                         >
@@ -3273,7 +3273,7 @@ export default function PantallaCheckout(props: any) {
                                         position: 'absolute',
                                         top: 0,
                                         bottom: 0,
-                                        width: 100,
+                                        width: 80,
                                         backgroundColor: 'rgba(255,255,255,0.25)',
                                         transform: [{ skewX: '-20deg' }],
                                     },
@@ -3281,9 +3281,8 @@ export default function PantallaCheckout(props: any) {
                                 ]}
                                 pointerEvents="none"
                             />
-
                             {cargando ? (
-                                <ActivityIndicator color="#FFF" size="small" />
+                                <ActivityIndicator size="small" color="#FFF" />
                             ) : (
                                 <>
                                     <Ionicons name="checkmark-circle" size={tamanos.botonIconSize} color="#FFF" />
@@ -3292,59 +3291,74 @@ export default function PantallaCheckout(props: any) {
                                             fontFamily: FUENTES.display,
                                             fontSize: tamanos.botonTextSize,
                                             color: '#FFF',
-                                            marginLeft: 8,
-                                            letterSpacing: 0.3,
                                             fontWeight: '700',
                                             includeFontPadding: false,
                                         }}
                                         allowFontScaling={false}
                                     >
-                                        {metodoPago === 'transferencia' ? 'Pagar con Transferencia' : 'Confirmar Pedido'}
+                                        Confirmar pedido
                                     </Text>
                                 </>
                             )}
                         </LinearGradient>
                     </TouchableOpacity>
                 </Animated.View>
-
-                <View style={{ height: 40 }} />
             </ScrollView>
 
-            {/* MODAL ÉXITO CON CONFETI */}
-            <Modal visible={mostrarModalExito} transparent animationType="fade">
-                <View style={estilos.modalOverlay}>
+            {/* MODAL EXITO */}
+            <Modal
+                visible={mostrarModalExito}
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+            >
+                <View
+                    style={{
+                        flex: 1,
+                        backgroundColor: 'rgba(0,0,0,0.7)',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        padding: 20,
+                    }}
+                >
                     <View
-                        style={[
-                            estilos.modal,
-                            {
-                                padding: tamanos.modalPadding,
-                                borderRadius: tamanos.modalRadius,
-                                borderColor: C.successBorder,
-                                borderWidth: 1,
-                                backgroundColor: C.card,
-                                overflow: 'hidden',
-                            },
-                        ]}
+                        style={{
+                            backgroundColor: colores.surface,
+                            borderRadius: tamanos.modalRadius,
+                            padding: tamanos.modalPadding,
+                            alignItems: 'center',
+                            width: '100%',
+                            maxWidth: 380,
+                            borderWidth: 1,
+                            borderColor: C.accentBorder,
+                        }}
                     >
-
-
-                        <View style={[estilos.modalIconCircle, { backgroundColor: colores.success + '20', borderColor: colores.success + '40' }]}>
-                            <Ionicons name="checkmark" size={tamanos.modalIconSize * 0.5} color={C.success} />
+                        <View
+                            style={{
+                                width: tamanos.modalIconSize,
+                                height: tamanos.modalIconSize,
+                                borderRadius: tamanos.modalIconSize / 2,
+                                backgroundColor: C.successSoft,
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                marginBottom: 16,
+                            }}
+                        >
+                            <Ionicons name="checkmark-circle" size={tamanos.modalIconSize * 0.6} color={C.success} />
                         </View>
-
                         <Text
                             style={{
                                 fontFamily: FUENTES.display,
                                 fontSize: tamanos.modalTitleSize,
                                 color: C.success,
-                                marginBottom: 8,
-                                textAlign: 'center',
                                 fontWeight: '700',
+                                textAlign: 'center',
                                 includeFontPadding: false,
+                                marginBottom: 8,
                             }}
                             allowFontScaling={false}
                         >
-                            ¡Pedido confirmado!
+                            ¡Pedido confirmado! 🎉
                         </Text>
                         <Text
                             style={{
@@ -3353,26 +3367,15 @@ export default function PantallaCheckout(props: any) {
                                 color: C.textSec,
                                 textAlign: 'center',
                                 includeFontPadding: false,
+                                marginBottom: 16,
                             }}
                             allowFontScaling={false}
                         >
-                            {metodoPago === 'efectivo' && mostrarVuelto
-                                ? `Pagás con ${formatearPrecio(parseFloat(montoConQuePaga.replace(',', '.')))}. Tu vuelto es ${formatearPrecio(vueltoCalculado)}`
-                                : 'Tu pedido está siendo preparado'}
+                            Estamos preparando tu pedido. Te avisamos cuando salga.
                         </Text>
-                        <Text
-                            style={{
-                                fontFamily: FUENTES.regular,
-                                fontSize: tamanos.modalSubtextSize,
-                                color: C.accent,
-                                marginTop: 12,
-                                includeFontPadding: false,
-                            }}
-                            allowFontScaling={false}
-                        >
-                            Redirigiendo al seguimiento...
-                        </Text>
-                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>{renderLoaderDots()}</View>
+                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                            {renderLoaderDots()}
+                        </View>
                     </View>
                 </View>
             </Modal>
@@ -3380,77 +3383,59 @@ export default function PantallaCheckout(props: any) {
             {/* MODAL TRANSFERENCIA */}
             <Modal
                 visible={mostrarModalTransferencia}
-                transparent={true}
+                transparent
                 animationType="fade"
-                statusBarTranslucent={true}
+                statusBarTranslucent
             >
-                <View style={estilos.modalTransferenciaOverlay}>
+                <View
+                    style={{
+                        flex: 1,
+                        backgroundColor: 'rgba(0,0,0,0.7)',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        padding: 20,
+                    }}
+                >
                     <View
                         style={{
-                            width: tamanos.transModalWidth,
-                            maxWidth: 480,
-                            backgroundColor: C.card,
-                            borderColor: C.cardBorder,
+                            backgroundColor: colores.surface,
                             borderRadius: tamanos.transModalRadius,
+                            width: tamanos.transModalWidth,
+                            maxWidth: 400,
                             overflow: 'hidden',
-                            borderWidth: 1,
-                            maxHeight: '85%',
-                            alignSelf: 'center',
                         }}
                     >
                         <LinearGradient
                             colors={[C.accent, C.accentSecondary]}
                             style={{
+                                paddingVertical: tamanos.transModalHeaderPaddingV,
+                                paddingHorizontal: 20,
                                 flexDirection: 'row',
                                 alignItems: 'center',
-                                justifyContent: 'center',
-                                paddingHorizontal: 20,
-                                paddingVertical: tamanos.transModalHeaderPaddingV,
+                                gap: 10,
                             }}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                         >
-                            <View style={estilos.modalTransferenciaHeaderContent}>
-                                <View
-                                    style={{
-                                        width: tamanos.transModalHeaderIconSize,
-                                        height: tamanos.transModalHeaderIconSize,
-                                        borderRadius: tamanos.transModalHeaderIconSize / 2,
-                                        backgroundColor: 'rgba(255,255,255,0.2)',
-                                        justifyContent: 'center',
-                                        alignItems: 'center',
-                                    }}
-                                >
-                                    <Ionicons
-                                        name="swap-horizontal-outline"
-                                        size={tamanos.transModalHeaderIconSize * 0.65}
-                                        color="#FFF"
-                                    />
-                                </View>
-                                <Text
-                                    style={{
-                                        fontFamily: FUENTES.display,
-                                        fontSize: tamanos.transModalHeaderTitleSize,
-                                        color: '#FFF',
-                                        letterSpacing: 0.3,
-                                        marginLeft: 10,
-                                        fontWeight: '700',
-                                        includeFontPadding: false,
-                                    }}
-                                    allowFontScaling={false}
-                                >
-                                    Transferencia
-                                </Text>
-                            </View>
+                            <Ionicons name="swap-horizontal" size={tamanos.transModalHeaderIconSize} color="#FFF" />
+                            <Text
+                                style={{
+                                    fontFamily: FUENTES.display,
+                                    fontSize: tamanos.transModalHeaderTitleSize,
+                                    color: '#FFF',
+                                    fontWeight: '700',
+                                    includeFontPadding: false,
+                                }}
+                                allowFontScaling={false}
+                            >
+                                Datos para transferir
+                            </Text>
                         </LinearGradient>
 
                         <ScrollView
-                            style={{ maxHeight: '80%' }}
+                            style={{ maxHeight: 500 }}
+                            contentContainerStyle={{ padding: tamanos.transModalBodyPadding }}
                             showsVerticalScrollIndicator={false}
-                            contentContainerStyle={{
-                                padding: tamanos.transModalBodyPadding,
-                                paddingBottom: 8,
-                            }}
                         >
                             <Text
                                 style={{
@@ -3459,12 +3444,11 @@ export default function PantallaCheckout(props: any) {
                                     color: C.textSec,
                                     textAlign: 'center',
                                     marginBottom: 16,
-                                    lineHeight: 18,
                                     includeFontPadding: false,
                                 }}
                                 allowFontScaling={false}
                             >
-                                Para completar tu pedido, realizá la transferencia:
+                                Transferí el monto total y envianos el comprobante por WhatsApp para confirmar tu pedido.
                             </Text>
 
                             <View
@@ -3472,83 +3456,45 @@ export default function PantallaCheckout(props: any) {
                                     backgroundColor: C.accentSoft,
                                     borderRadius: 12,
                                     padding: tamanos.transModalAliasPadding,
-                                    borderWidth: 1,
-                                    borderColor: C.accentBorder,
                                     marginBottom: 12,
                                 }}
                             >
-                                <View style={estilos.modalTransferenciaAliasHeader}>
-                                    <Ionicons name="cash-outline" size={16} color={C.accent} />
-                                    <Text
-                                        style={{
-                                            fontFamily: FUENTES.regular,
-                                            fontSize: tamanos.transModalAliasLabelSize,
-                                            fontWeight: '600',
-                                            color: C.accent,
-                                            textTransform: 'uppercase',
-                                            letterSpacing: 0.5,
-                                            marginLeft: 6,
-                                            includeFontPadding: false,
-                                        }}
-                                        allowFontScaling={false}
-                                    >
-                                        Alias
-                                    </Text>
-                                </View>
-                                <View style={estilos.modalTransferenciaAliasRow}>
+                                <Text
+                                    style={{
+                                        fontFamily: FUENTES.regular,
+                                        fontSize: tamanos.transModalAliasLabelSize,
+                                        color: C.textTer,
+                                        marginBottom: 4,
+                                        includeFontPadding: false,
+                                    }}
+                                    allowFontScaling={false}
+                                >
+                                    ALIAS
+                                </Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                                     <Text
                                         style={{
                                             fontFamily: FUENTES.display,
                                             fontSize: tamanos.transModalAliasTextoSize,
-                                            color: C.text,
-                                            letterSpacing: 0.5,
-                                            flexShrink: 1,
+                                            color: C.accent,
+                                            fontWeight: '700',
                                             includeFontPadding: false,
                                         }}
-                                        numberOfLines={1}
-                                        adjustsFontSizeToFit
                                         allowFontScaling={false}
                                     >
                                         {ALIAS_TRANSFERENCIA}
                                     </Text>
-                                    <TouchableOpacity
-                                        onPress={copiarAlias}
-                                        style={{
-                                            flexDirection: 'row',
-                                            alignItems: 'center',
-                                            gap: 4,
-                                            paddingHorizontal: 10,
-                                            paddingVertical: 4,
-                                            borderRadius: 6,
-                                            backgroundColor: C.accent + '15',
-                                            flexShrink: 0,
-                                        }}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Ionicons name="copy-outline" size={16} color={C.accent} />
-                                        <Text
-                                            style={{
-                                                fontFamily: FUENTES.display,
-                                                fontSize: 12,
-                                                color: C.accent,
-                                                fontWeight: '600',
-                                                includeFontPadding: false,
-                                            }}
-                                            allowFontScaling={false}
-                                        >
-                                            Copiar
-                                        </Text>
+                                    <TouchableOpacity onPress={copiarAlias} activeOpacity={0.7} hitSlop={8}>
+                                        <Ionicons name="copy-outline" size={20} color={C.accent} />
                                     </TouchableOpacity>
                                 </View>
                             </View>
 
                             <View
                                 style={{
-                                    backgroundColor: C.bg,
-                                    borderRadius: 10,
+                                    backgroundColor: C.infoSoft,
+                                    borderRadius: 12,
                                     padding: tamanos.transModalCbuPadding,
-                                    borderWidth: 1,
-                                    borderColor: C.cardBorder,
                                     marginBottom: 12,
                                 }}
                             >
@@ -3556,11 +3502,8 @@ export default function PantallaCheckout(props: any) {
                                     style={{
                                         fontFamily: FUENTES.regular,
                                         fontSize: tamanos.transModalCbuLabelSize,
-                                        fontWeight: '600',
                                         color: C.textTer,
-                                        textTransform: 'uppercase',
-                                        letterSpacing: 0.5,
-                                        marginBottom: 2,
+                                        marginBottom: 4,
                                         includeFontPadding: false,
                                     }}
                                     allowFontScaling={false}
@@ -3569,48 +3512,43 @@ export default function PantallaCheckout(props: any) {
                                 </Text>
                                 <Text
                                     style={{
-                                        fontFamily: 'monospace',
+                                        fontFamily: FUENTES.mono,
                                         fontSize: tamanos.transModalCbuTextoSize,
-                                        fontWeight: '500',
-                                        color: C.text,
-                                        letterSpacing: 0.3,
+                                        color: C.info,
                                         includeFontPadding: false,
                                     }}
-                                    numberOfLines={1}
-                                    adjustsFontSizeToFit
                                     allowFontScaling={false}
                                 >
-                                    {CUENTA_TRANSFERENCIA}
+                                    {CUENTA_TRANSFERENCIA.replace('CBU: ', '')}
                                 </Text>
                             </View>
 
                             <View
                                 style={{
+                                    backgroundColor: C.successSoft,
+                                    borderRadius: 12,
+                                    padding: tamanos.transModalMontoPadding,
+                                    marginBottom: 16,
                                     alignItems: 'center',
-                                    paddingVertical: tamanos.transModalMontoPadding,
-                                    borderTopWidth: 1,
-                                    borderBottomWidth: 1,
-                                    borderColor: C.cardBorder,
-                                    marginBottom: 12,
                                 }}
                             >
                                 <Text
                                     style={{
                                         fontFamily: FUENTES.regular,
                                         fontSize: tamanos.transModalMontoLabelSize,
-                                        color: C.textSec,
-                                        marginBottom: 2,
+                                        color: C.textTer,
+                                        marginBottom: 4,
                                         includeFontPadding: false,
                                     }}
                                     allowFontScaling={false}
                                 >
-                                    Monto a transferir
+                                    MONTO A TRANSFERIR
                                 </Text>
                                 <Text
                                     style={{
                                         fontFamily: FUENTES.display,
                                         fontSize: tamanos.transModalMontoTextoSize,
-                                        color: C.accent,
+                                        color: C.success,
                                         fontWeight: '700',
                                         includeFontPadding: false,
                                     }}
@@ -3618,89 +3556,76 @@ export default function PantallaCheckout(props: any) {
                                 >
                                     {formatearPrecio(totalFinal)}
                                 </Text>
+                                <Text
+                                    style={{
+                                        fontFamily: FUENTES.regular,
+                                        fontSize: tamanos.transModalPedidoIdSize,
+                                        color: C.textSec,
+                                        marginTop: 6,
+                                        includeFontPadding: false,
+                                    }}
+                                    allowFontScaling={false}
+                                >
+                                    Pedido #{pedidoIdTransferencia}
+                                </Text>
                             </View>
 
-                            <Text
+                            <TouchableOpacity
                                 style={{
-                                    fontFamily: FUENTES.regular,
-                                    textAlign: 'center',
-                                    fontSize: tamanos.transModalPedidoIdSize,
-                                    color: C.textTer,
-                                    marginBottom: 16,
-                                    includeFontPadding: false,
+                                    backgroundColor: C.accent,
+                                    paddingVertical: tamanos.transModalBotonPaddingV,
+                                    borderRadius: tamanos.transModalBotonRadius,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 8,
+                                    marginBottom: 10,
                                 }}
-                                allowFontScaling={false}
+                                onPress={abrirBanco}
+                                activeOpacity={0.85}
                             >
-                                Pedido #{pedidoIdTransferencia}
-                            </Text>
-
-                            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12, width: '100%' }}>
-                                <TouchableOpacity
+                                <Ionicons name="open-outline" size={tamanos.transModalBotonIconSize} color="#FFF" />
+                                <Text
                                     style={{
-                                        flex: 1,
-                                        paddingVertical: tamanos.transModalBotonPaddingV,
-                                        paddingHorizontal: 10,
-                                        borderRadius: tamanos.transModalBotonRadius,
-                                        flexDirection: 'row',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: 6,
-                                        borderWidth: 1,
-                                        minWidth: 0,
-                                        backgroundColor: C.bg,
-                                        borderColor: C.cardBorder,
+                                        fontFamily: FUENTES.display,
+                                        fontSize: tamanos.transModalBotonTextSize,
+                                        color: '#FFF',
+                                        fontWeight: '700',
+                                        includeFontPadding: false,
                                     }}
-                                    onPress={cerrarModalTransferencia}
-                                    activeOpacity={0.7}
+                                    allowFontScaling={false}
                                 >
-                                    <Ionicons
-                                        name="checkmark-circle-outline"
-                                        size={tamanos.transModalBotonIconSize}
-                                        color={C.textSec}
-                                    />
-                                    <Text
-                                        style={{
-                                            fontFamily: FUENTES.display,
-                                            fontSize: tamanos.transModalBotonTextSize,
-                                            color: C.textSec,
-                                            includeFontPadding: false,
-                                        }}
-                                        allowFontScaling={false}
-                                    >
-                                        Ya transferí
-                                    </Text>
-                                </TouchableOpacity>
+                                    Abrir Mercado Pago
+                                </Text>
+                            </TouchableOpacity>
 
-                                <TouchableOpacity
+                            <TouchableOpacity
+                                style={{
+                                    backgroundColor: C.success,
+                                    paddingVertical: tamanos.transModalBotonPaddingV,
+                                    borderRadius: tamanos.transModalBotonRadius,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 8,
+                                }}
+                                onPress={cerrarModalTransferencia}
+                                activeOpacity={0.85}
+                            >
+                                <Ionicons name="checkmark-circle" size={tamanos.transModalBotonIconSize} color="#FFF" />
+                                <Text
                                     style={{
-                                        flex: 1,
-                                        paddingVertical: tamanos.transModalBotonPaddingV,
-                                        paddingHorizontal: 10,
-                                        borderRadius: tamanos.transModalBotonRadius,
-                                        flexDirection: 'row',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: 6,
-                                        minWidth: 0,
-                                        backgroundColor: C.accent,
+                                        fontFamily: FUENTES.display,
+                                        fontSize: tamanos.transModalBotonTextSize,
+                                        color: '#FFF',
+                                        fontWeight: '700',
+                                        includeFontPadding: false,
                                     }}
-                                    onPress={abrirBanco}
-                                    activeOpacity={0.8}
+                                    allowFontScaling={false}
                                 >
-                                    <Ionicons name="open-outline" size={tamanos.transModalBotonIconSize} color="#FFF" />
-                                    <Text
-                                        style={{
-                                            fontFamily: FUENTES.display,
-                                            fontSize: tamanos.transModalBotonTextSize,
-                                            color: '#FFF',
-                                            includeFontPadding: false,
-                                        }}
-                                        allowFontScaling={false}
-                                    >
-                                        Mercado Pago
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
+                                    Ya transferí
+                                </Text>
+                            </TouchableOpacity>
 
                             <Text
                                 style={{
@@ -3708,37 +3633,52 @@ export default function PantallaCheckout(props: any) {
                                     fontSize: tamanos.transModalFooterSize,
                                     color: C.textTer,
                                     textAlign: 'center',
-                                    lineHeight: 16,
-                                    paddingBottom: 4,
+                                    marginTop: 12,
                                     includeFontPadding: false,
                                 }}
                                 allowFontScaling={false}
                             >
-                                ⏳ Una vez transferido, presioná "Ya transferí"
+                                Tu pedido se confirmará cuando verifiquemos el pago.
                             </Text>
                         </ScrollView>
                     </View>
                 </View>
             </Modal>
 
+            {/* MODAL TELÉFONO */}
             <ModalDatoFaltante
                 visible={mostrarModalTelefono}
                 tipo="telefono"
                 nombreUsuario={perfil?.nombre_cliente || ''}
                 valorInicial={telefono}
-                obligatorio={true}
+                obligatorio
                 onGuardar={handleGuardarTelefonoCheckout}
                 onSaltar={() => setMostrarModalTelefono(false)}
             />
 
-            <Toast visible={toast.visible} mensaje={toast.mensaje} tipo={toast.tipo} ocultar={toast.ocultar} />
+            {/* 🆕 MODAL PERMISOS CHECKOUT */}
+            <ModalPermisosCheckout
+                visible={mostrarModalPermisosCheckout}
+                onAceptar={async () => {
+                    setMostrarModalPermisosCheckout(false);
+                    if (perfil?.id) {
+                        await solicitarPermisosCompletosApp(perfil.id);
+                    }
+                    // Reintentar la creación del pedido después de pedir permisos
+                    setPermisosOmitidos(true);
+                    await ejecutarCreacionPedido();
+                }}
+                onOmitir={async () => {
+                    setMostrarModalPermisosCheckout(false);
+                    setPermisosOmitidos(true);
+                    // Continuar con el pedido sin permisos
+                    await ejecutarCreacionPedido();
+                }}
+            />
         </View>
     );
 }
 
-// ============================================================
-// 🎨 ESTILOS DINÁMICOS
-// ============================================================
 const crearEstilos = (colores: PaletaTema) =>
     StyleSheet.create({
         container: { flex: 1, backgroundColor: colores.fondo },
@@ -3749,18 +3689,7 @@ const crearEstilos = (colores: PaletaTema) =>
             right: 0,
             bottom: 0,
         },
-
-        headerGradient: {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.15,
-            shadowRadius: 12,
-            elevation: 6,
-        },
+        scroll: { flexGrow: 1 },
         header: {
             flexDirection: 'row',
             alignItems: 'center',
@@ -3772,84 +3701,62 @@ const crearEstilos = (colores: PaletaTema) =>
             borderRadius: 20,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: 'rgba(255,255,255,0.20)',
+            backgroundColor: 'rgba(255,255,255,0.18)',
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.35)',
+            borderColor: 'rgba(255,255,255,0.28)',
         },
         title: {
             fontFamily: FUENTES.display,
             fontWeight: '700',
             letterSpacing: 0.5,
-            includeFontPadding: false,
-            flex: 1,
-            textAlign: 'center',
         },
         stepsContainer: {
             alignItems: 'center',
         },
-        scroll: { flexGrow: 1 },
-        card: {
-            backgroundColor: colores.surface,
+        beneficiosHeader: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            marginBottom: 10,
+        },
+        beneficiosList: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 8,
+        },
+        beneficioTag: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
             borderWidth: 1,
-            borderColor: colores.border,
+        },
+        card: {
+            borderWidth: 1,
             shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.06,
-            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.04,
+            shadowRadius: 6,
             elevation: 2,
+        },
+        inputLabel: {
+            fontFamily: FUENTES.regular,
+            fontWeight: '600',
         },
         inputWrap: {
             flexDirection: 'row',
             alignItems: 'center',
             borderWidth: 1,
-            borderColor: colores.border,
-            backgroundColor: colores.fondo,
-        },
-        textInput: {
-            fontFamily: FUENTES.regular,
-            color: colores.text,
-            backgroundColor: colores.fondo,
-            borderWidth: 1,
-            borderColor: colores.border,
-            includeFontPadding: false,
-        },
-        textArea: {
-            fontFamily: FUENTES.regular,
-            color: colores.text,
-            backgroundColor: colores.fondo,
-            borderWidth: 1,
-            borderColor: colores.border,
-            textAlignVertical: 'top',
-            includeFontPadding: false,
-        },
-        inputLabel: {
-            fontFamily: FUENTES.regular,
-            color: colores.textSecondary,
-            includeFontPadding: false,
         },
         optionCard: {
-            flexDirection: 'row',
-            alignItems: 'center',
             overflow: 'hidden',
-        },
-        optionIconWrap: {
-            justifyContent: 'center',
-            alignItems: 'center',
         },
         optionInner: {
             flexDirection: 'row',
             alignItems: 'center',
-            flex: 1,
         },
-        payMethodInner: {
+        optionIconWrap: {
             alignItems: 'center',
             justifyContent: 'center',
-        },
-        payMethodCard: {
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'hidden',
         },
         direccionHeader: {
             flexDirection: 'row',
@@ -3865,132 +3772,85 @@ const crearEstilos = (colores: PaletaTema) =>
             flexDirection: 'row',
             alignItems: 'center',
         },
+        infoEnvioBox: {
+            borderWidth: 1,
+            gap: 6,
+        },
+        infoEnvioRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+        errorRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+        },
+        textArea: {
+            fontFamily: FUENTES.regular,
+            borderWidth: 1,
+            textAlignVertical: 'top',
+        },
+        textInput: {
+            fontFamily: FUENTES.regular,
+            borderWidth: 1,
+        },
         actionButtonPrimary: {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: colores.accent,
+            gap: 6,
         },
         actionButtonSecondary: {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: colores.fondo,
-            borderWidth: 1,
-            borderColor: colores.border,
-        },
-        errorRow: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginTop: 8,
-        },
-        infoEnvioBox: {
+            gap: 6,
             borderWidth: 1,
         },
-        infoEnvioRow: {
-            flexDirection: 'row',
+        payMethodCard: {
+            flex: 1,
+            overflow: 'hidden',
+        },
+        payMethodInner: {
             alignItems: 'center',
-            paddingVertical: 3,
         },
         vueltoBox: {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            backgroundColor: colores.success + '12',
             borderWidth: 1,
-            borderColor: colores.success + '25',
         },
         productRow: {
             flexDirection: 'row',
             alignItems: 'center',
-            borderBottomColor: colores.border,
         },
         productQty: {
-            width: 30,
-            height: 30,
-            borderRadius: 15,
-            justifyContent: 'center',
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 8,
+            minWidth: 36,
             alignItems: 'center',
         },
         summaryRow: {
             flexDirection: 'row',
-            justifyContent: 'space-between',
             alignItems: 'center',
+            justifyContent: 'space-between',
         },
         summaryTotal: {
             borderTopWidth: 1,
-            borderTopColor: colores.border,
         },
-        confirmButton: {
+        botonConfirmar: {
             overflow: 'hidden',
             shadowOffset: { width: 0, height: 6 },
             shadowOpacity: 0.35,
-            shadowRadius: 14,
-            elevation: 6,
+            shadowRadius: 16,
+            elevation: 8,
         },
-        confirmButtonGradient: {
+        botonGradient: {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            paddingHorizontal: 24,
-            overflow: 'hidden',
-        },
-        modalOverlay: {
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.5)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 20,
-        },
-        modal: {
-            width: '90%',
-            maxWidth: 400,
-            alignItems: 'center',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 20 },
-            shadowOpacity: 0.25,
-            shadowRadius: 40,
-            elevation: 20,
-        },
-        modalIconCircle: {
-            width: 80,
-            height: 80,
-            borderRadius: 40,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 16,
-            borderWidth: 2,
-        },
-        modalTransferenciaOverlay: {
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.5)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16,
-        },
-        modalTransferenciaHeaderContent: {
-            flexDirection: 'row',
-            alignItems: 'center',
             gap: 10,
-            flexShrink: 1,
-        },
-        modalTransferenciaAliasHeader: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginBottom: 6,
-        },
-        modalTransferenciaAliasRow: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-        },
-        beneficiosHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-        beneficiosList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-        beneficioTag: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            borderWidth: 1,
+            paddingHorizontal: 20,
         },
     });

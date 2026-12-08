@@ -1,4 +1,4 @@
-﻿// screens/auth/PantallaRegistro.tsx - V2 RESPONSIVE 100% (Galaxy A20 friendly)
+﻿// screens/auth/PantallaRegistro.tsx - V3 (redirige a Bienvenida post-registro para onboarding)
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -37,7 +37,7 @@ type CampoRegistro = 'nombre' | 'correo' | 'telefono' | 'contrasena' | 'terminos
 type ErroresRegistro = Partial<Record<CampoRegistro, string>>;
 
 // ============================================================
-// 🛡️ HELPERS (a prueba de balas)
+// 🛡️ HELPERS
 // ============================================================
 const stringSeguro = (valor: unknown): string => {
   if (valor === null || valor === undefined) return '';
@@ -131,19 +131,16 @@ interface TamanosRegistro {
   paddingHorizontal: number;
   maxContentWidth: number;
   cardPadding: number;
-  // Logo y header
   logoSize: number;
   logoMarginBottom: number;
   tituloSize: number;
   subtituloSize: number;
-  // Inputs
   inputHeight: number;
   inputPaddingH: number;
   inputRadius: number;
   inputSize: number;
   iconSize: number;
   eyeButtonSize: number;
-  // Labels y textos
   labelSize: number;
   errorSize: number;
   hintSize: number;
@@ -151,11 +148,9 @@ interface TamanosRegistro {
   bannerDescSize: number;
   legalSize: number;
   enlaceSize: number;
-  // Botones
   buttonTextSize: number;
   buttonPaddingV: number;
   buttonRadius: number;
-  // Espaciados
   fieldSpacing: number;
   labelMarginBottom: number;
   bannerPadding: number;
@@ -174,23 +169,12 @@ const calcularTamanosRegistro = (
   const isCompactHeight = height < 820;
   const isVeryCompactHeight = height < 700;
 
-  // Padding lateral
-  const paddingHorizontal = isDesktop
-    ? 40
-    : isTablet
-      ? 32
-      : isSmallPhone
-        ? 16
-        : 20;
-
-  // Ancho máximo del contenido
+  const paddingHorizontal = isDesktop ? 40 : isTablet ? 32 : isSmallPhone ? 16 : 20;
   const maxContentWidth = isDesktop
     ? Math.min(width - paddingHorizontal * 2, 520)
     : isTablet
       ? Math.min(width - paddingHorizontal * 2, 520)
       : 500;
-
-  // Padding de la card
   const cardPadding = isDesktop
     ? 28
     : isTablet
@@ -200,8 +184,6 @@ const calcularTamanosRegistro = (
         : isSmallPhone
           ? 16
           : 20;
-
-  // Logo
   const logoBase = isCompactHeight ? 0.35 : 0.42;
   const anchoUtil = Math.min(width - paddingHorizontal * 2, maxContentWidth);
   const logoSize = isDesktop
@@ -211,14 +193,9 @@ const calcularTamanosRegistro = (
       : isSmallPhone
         ? Math.min(anchoUtil * logoBase, 100)
         : Math.min(anchoUtil * logoBase, 125);
-
   const logoMarginBottom = isCompactHeight ? 6 : 12;
-
-  // Títulos
   const tituloSize = isDesktop ? 30 : isTablet ? 28 : isSmallPhone ? 22 : 26;
   const subtituloSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12 : 13.5;
-
-  // Inputs
   const inputHeight = isDesktop
     ? 58
     : isTablet
@@ -226,14 +203,11 @@ const calcularTamanosRegistro = (
       : isCompactHeight || isSmallPhone
         ? 50
         : 54;
-
   const inputPaddingH = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 12 : 14;
   const inputRadius = isDesktop ? 16 : isSmallPhone ? 12 : 14;
   const inputSize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 13.5 : 14.5;
   const iconSize = isDesktop ? 22 : isTablet ? 22 : isSmallPhone ? 18 : 20;
   const eyeButtonSize = isSmallPhone ? 40 : 44;
-
-  // Textos
   const labelSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12.5 : 13.5;
   const errorSize = isDesktop ? 14 : isTablet ? 13.5 : isSmallPhone ? 12 : 13;
   const hintSize = isDesktop ? 13 : isTablet ? 13 : isSmallPhone ? 11.5 : 12.5;
@@ -241,22 +215,14 @@ const calcularTamanosRegistro = (
   const bannerDescSize = isDesktop ? 13 : isTablet ? 13 : isSmallPhone ? 11.5 : 12.5;
   const legalSize = isDesktop ? 14 : isTablet ? 13.5 : isSmallPhone ? 12 : 13;
   const enlaceSize = isDesktop ? 15 : isTablet ? 14.5 : isSmallPhone ? 13 : 14;
-
-  // Botones
   const buttonTextSize = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 15 : 16;
   const buttonPaddingV = isDesktop ? 18 : isTablet ? 17 : isSmallPhone ? 14 : 16;
   const buttonRadius = isSmallPhone ? 12 : 14;
-
-  // Espaciados
   const fieldSpacing = isCompactHeight ? 8 : isSmallPhone ? 12 : 14;
   const labelMarginBottom = isCompactHeight ? 4 : 6;
-
-  // Banner
   const bannerPadding = isCompactHeight || isSmallPhone ? 8 : 12;
   const bannerIconSize = isCompactHeight ? 18 : 22;
   const bannerIconContainerSize = isCompactHeight ? 34 : 42;
-
-  // Checkbox
   const checkboxSize = isDesktop ? 24 : isSmallPhone ? 20 : 22;
 
   return {
@@ -313,7 +279,6 @@ export default function PantallaRegistro(props: any) {
   const responsive = useResponsive();
   const toast = useToast();
 
-  // ✅ HOOK REACTIVO A ROTACIÓN
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const tamanos = useMemo(
@@ -335,7 +300,6 @@ export default function PantallaRegistro(props: any) {
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const enviandoRef = useRef(false);
 
-  // 🔧 REFS CON TIPO CORRECTO PARA RN 0.88
   const scrollRef = useRef<ScrollViewInstance>(null);
   const nombreInputRef = useRef<TextInputInstance>(null);
   const correoInputRef = useRef<TextInputInstance>(null);
@@ -416,7 +380,6 @@ export default function PantallaRegistro(props: any) {
       ];
       const primerCampoConError = camposEnOrden.find((campo) => errores[campo]);
       if (primerCampoConError) {
-        // 🔧 TIPO DEL RECORD CORREGIDO
         const refs: Record<Exclude<CampoRegistro, 'terminos'>, React.RefObject<TextInputInstance | null>> = {
           nombre: nombreInputRef,
           correo: correoInputRef,
@@ -483,10 +446,15 @@ export default function PantallaRegistro(props: any) {
         return;
       }
 
+      // ✅ Registro exitoso con sesión activa → redirigir a Bienvenida
+      // para que se dispare el onboarding (teléfono ya cargado, cumpleaños pendiente).
       toast.exito('¡Cuenta creada con éxito! 🎉');
       setTimeout(() => {
         try {
-          props.navigation.goBack();
+          props.navigation.reset({
+            index: 0,
+            routes: [{ name: 'Bienvenida' }],
+          });
         } catch {
           // Silencioso
         }
@@ -1660,7 +1628,7 @@ const estilos = StyleSheet.create({
     fontFamily: FUENTES.regular,
     color: COLOR_TEXTO_SECUNDARIO,
     fontWeight: '500',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
     includeFontPadding: false,
   },
 });
