@@ -224,6 +224,12 @@ export const tiendaAutenticacion = create<EstadoAutenticacion>((set, get) => ({
         return { success: false, error: 'Ingresa un número de teléfono válido' };
       }
 
+      // ✅ Solo creamos el usuario en auth.
+      // El trigger handle_new_user (AFTER INSERT en auth.users) se encarga de:
+      //   - Crear la fila en perfiles con nombre, email, teléfono, rol 'cliente'.
+      //   - Setear puntos_acumulados = 500 y puntos_disponibles = 500.
+      //   - Insertar el bonus en historial_puntos.
+      // No duplicamos esa lógica acá porque RLS bloquea el INSERT desde el cliente.
       const { data, error } = await supabase.auth.signUp({
         email: correo,
         password: contrasena,
@@ -236,43 +242,6 @@ export const tiendaAutenticacion = create<EstadoAutenticacion>((set, get) => ({
 
       if (!data.user) {
         return { success: false, error: 'Error al crear usuario' };
-      }
-
-      const { error: errorPerfil } = await supabase.from('perfiles').insert({
-        id: data.user.id,
-        nombre_cliente: nombre,
-        email: correo,
-        telefono: telefono,
-        rol: 'cliente',
-        puntos_acumulados: 500,
-        puntos_disponibles: 500,
-        ultimo_acceso: new Date().toISOString(),
-        direccion_calle: null,
-        direccion_numero: null,
-        direccion_piso: null,
-        direccion_departamento: null,
-        direccion_barrio: null,
-        direccion_ciudad: null,
-        direccion_codigo_postal: null,
-        preferencias_comida: null,
-        metodo_pago: null,
-      });
-
-      if (errorPerfil) {
-        console.error('❌ Error creando perfil:', errorPerfil);
-        return { success: false, error: errorPerfil.message };
-      }
-
-      try {
-        await supabase.from('historial_puntos').insert({
-          usuario_id: data.user.id,
-          tipo: 'bonus_bienvenida',
-          puntos: 500,
-          descripcion: 'Bonus de bienvenida al registrarte 🎉',
-        });
-        console.log('✅ Bonus registrado en historial');
-      } catch (errorHistorial) {
-        console.warn('⚠️ No se pudo registrar bonus en historial:', errorHistorial);
       }
 
       await AsyncStorage.setItem(STORAGE_ULTIMO_USUARIO, data.user.id);
