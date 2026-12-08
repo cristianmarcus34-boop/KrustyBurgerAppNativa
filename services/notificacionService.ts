@@ -1,4 +1,4 @@
-// services/notificacionService.ts - V2 (multi-proyecto safe + auto-limpieza de tokens)
+// services/notificacionService.ts - V3 (push con nombre de repartidor + push al repartidor)
 import * as Notifications from 'expo-notifications';
 import { supabase } from '../lib/supabase';
 import { Platform } from 'react-native';
@@ -12,13 +12,9 @@ import { formatearPrecio } from '../lib/formateador';
 const EXPO_PUSH_API = 'https://exp.host/--/api/v2/push/send';
 const NOTIFICACIONES_OCULTAS_KEY = '@notificaciones_ocultas';
 
-// ✅ Project ID del app.json actual (KrustyBurger / agenciadigitalpowas-team)
 const PROJECT_ID_ACTUAL = '3bb3f5cf-a572-4703-8a2a-e727bc44a0e6';
 
-// ✅ Límite de Expo Push API
 const EXPO_BATCH_SIZE = 100;
-
-// ✅ Máximo de reintentos por request
 const MAX_RETRIES = 2;
 
 // ============================================================
@@ -75,6 +71,10 @@ const procesarNotificacion = (data: any) => {
                 navigationRef.navigate('GestionPedidos');
                 break;
             }
+            if (data?.esParaRepartidor) {
+                navigationRef.navigate('Transmision');
+                break;
+            }
             if (data?.destino === 'Pedidos') {
                 navigationRef.navigate('Principal', { screen: 'Pedidos' });
                 break;
@@ -128,15 +128,8 @@ const getProjectId = (): string => {
 // ============================================================
 // 🧰 HELPERS INTERNOS
 // ============================================================
-
-/**
- * ✅ Espera N milisegundos (para retry con backoff).
- */
 const esperar = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * ✅ Verifica si un token de Expo es válido sintácticamente.
- */
 const esTokenExpoValido = (token: unknown): token is string => {
     return (
         typeof token === 'string' &&
@@ -145,10 +138,6 @@ const esTokenExpoValido = (token: unknown): token is string => {
     );
 };
 
-/**
- * ✅ Envía UN lote de hasta 100 mensajes a Expo.
- * Nunca lanza: si falla, devuelve { ok: false, error }.
- */
 const enviarLoteExpo = async (
     messages: any[],
 ): Promise<{ ok: boolean; data?: any[]; error?: any; detalles?: any }> => {
@@ -172,7 +161,6 @@ const enviarLoteExpo = async (
 
             const result = await response.json();
 
-            // ✅ Error global de Expo (ej: PUSH_TOO_MANY_EXPERIENCE_IDS)
             if (result.errors && Array.isArray(result.errors) && result.errors.length > 0) {
                 console.warn('⚠️ [Expo] Errores globales:', result.errors);
                 return {
@@ -182,14 +170,13 @@ const enviarLoteExpo = async (
                 };
             }
 
-            // ✅ Éxito: devolvemos la data (puede tener status 'ok' o 'error' por token)
             return { ok: true, data: result.data || [] };
         } catch (err: any) {
             ultimoError = err;
             intento++;
             if (intento <= MAX_RETRIES) {
                 console.warn(`⚠️ [Expo] Error de red (intento ${intento}/${MAX_RETRIES + 1}):`, err?.message);
-                await esperar(500 * intento); // backoff
+                await esperar(500 * intento);
             }
         }
     }
@@ -197,11 +184,6 @@ const enviarLoteExpo = async (
     return { ok: false, error: ultimoError };
 };
 
-/**
- * ✅ Procesa la respuesta de Expo por token:
- *  - Cuenta éxitos/fallos
- *  - Junta tokens con error "DeviceNotRegistered" para desactivarlos
- */
 const procesarRespuestaExpo = (
     mensajes: any[],
     respuestas: any[],
@@ -222,7 +204,6 @@ const procesarRespuestaExpo = (
         const token = tokensEnviados[i];
         const errorCode = resp?.details?.error || resp?.message;
 
-        // ✅ Tokens que ya no existen → desactivar en la DB
         if (errorCode === 'DeviceNotRegistered' || errorCode === 'InvalidCredentials') {
             if (token) tokensInvalidos.push(token);
         }
@@ -231,9 +212,6 @@ const procesarRespuestaExpo = (
     return { exitos, fallidos, tokensInvalidos };
 };
 
-/**
- * ✅ Desactiva tokens inválidos en la DB (fire and forget, no rompe si falla).
- */
 const desactivarTokensInvalidos = async (tokens: string[]) => {
     if (!tokens.length) return;
     try {
@@ -323,7 +301,6 @@ export const notificacionService = {
                 console.warn('⚠️ Error actualizando perfiles.fcm_token:', errorPerfil);
             }
 
-            // ✅ Sincronizar push_subscriptions.is_active = true
             try {
                 const { error: errorSub } = await supabase
                     .from('push_subscriptions')
@@ -477,6 +454,18 @@ export const notificacionService = {
                 sound: 'saxolisa.wav',
             });
 
+            await Notifications.setNotificationChannelAsync('repartidor', {
+                name: '🛵 Nuevos pedidos (repartidor)',
+                importance: Notifications.AndroidImportance.MAX,
+                vibrationPattern: [0, 500, 200, 500],
+                lightColor: '#43A047',
+                enableVibrate: true,
+                enableLights: true,
+                bypassDnd: true,
+                lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+                sound: 'saxolisa.wav',
+            });
+
             await Notifications.setNotificationChannelAsync('problemas_repartidor', {
                 name: '⚠️ Problemas reportados',
                 importance: Notifications.AndroidImportance.MAX,
@@ -603,20 +592,9 @@ export const notificacionService = {
     },
 
     // ============================================================
-    // 📤 ENVÍO (el corazón del fix)
+    // 📤 ENVÍO
     // ============================================================
 
-    /**
-     * ✅ Envía notificaciones a una lista de tokens.
-     *
-     * Estrategia anti-PUSH_TOO_MANY_EXPERIENCE_IDS:
-     *  1. Filtrar tokens válidos sintácticamente
-     *  2. Intentar enviar en batch (100 por request)
-     *  3. Si Expo devuelve PUSH_TOO_MANY_EXPERIENCE_IDS (mezcla de proyectos),
-     *     caer a modo "uno por uno" — cada token se envía aislado y si
-     *     uno falla, los demás igual se envían.
-     *  4. Nunca lanzar: siempre devuelve { success, resultados, errores }
-     */
     async enviarNotificacionesMasivas(
         tokens: string[],
         titulo: string,
@@ -637,7 +615,6 @@ export const notificacionService = {
             console.log('📷 ========== ENVIANDO ==========');
             console.log('📷 Tokens válidos:', tokensValidos.length, '| Título:', titulo);
 
-            // ✅ Construir los mensajes
             const construirMensaje = (token: string) => {
                 const sonidoSeleccionado = data?.sonido;
                 const imagenUrl = data?.imagen;
@@ -665,6 +642,8 @@ export const notificacionService = {
                 } else if (data?.tipo === 'pedido') {
                     if (data?.problema) {
                         channelId = 'problemas_repartidor';
+                    } else if (data?.esParaRepartidor) {
+                        channelId = 'repartidor';
                     } else {
                         channelId = data?.esParaAdmin ? 'pedidos_admin' : 'pedidos';
                     }
@@ -701,7 +680,6 @@ export const notificacionService = {
                 return msg;
             };
 
-            // ✅ 1) Intentar en batch (100 por request)
             let exitosTotales = 0;
             let fallidosTotales = 0;
             const todosLosErrores: any[] = [];
@@ -713,7 +691,6 @@ export const notificacionService = {
 
                 const res = await enviarLoteExpo(messages);
 
-                // ❌ Si hubo error global con PUSH_TOO_MANY_EXPERIENCE_IDS → fallback 1x1
                 if (!res.ok) {
                     const esMezclaProyectos = JSON.stringify(res.error || '').includes(
                         'PUSH_TOO_MANY_EXPERIENCE_IDS',
@@ -744,12 +721,10 @@ export const notificacionService = {
                         continue;
                     }
 
-                    // Otro error global → registrar y seguir
                     todosLosErrores.push(res.error);
                     continue;
                 }
 
-                // ✅ Batch OK → procesar respuesta por token
                 const { exitos, fallidos, tokensInvalidos } = procesarRespuestaExpo(
                     messages,
                     res.data || [],
@@ -759,7 +734,6 @@ export const notificacionService = {
                 tokensParaDesactivar.push(...tokensInvalidos);
             }
 
-            // 🧹 Desactivar tokens inválidos (fire and forget)
             if (tokensParaDesactivar.length > 0) {
                 desactivarTokensInvalidos(tokensParaDesactivar).catch(() => { });
             }
@@ -783,10 +757,6 @@ export const notificacionService = {
         }
     },
 
-    /**
-     * ✅ Envía notificación a un usuario específico (todos sus dispositivos).
-     * Nunca lanza: siempre devuelve { success, enviados?, error? }
-     */
     async enviarNotificacionAUsuario(
         usuarioId: string,
         titulo: string,
@@ -813,7 +783,6 @@ export const notificacionService = {
                 }
             }
 
-            // Guardar en historial (silencioso si falla)
             try {
                 const { error: insertError } = await supabase
                     .from('notificaciones_usuarios')
@@ -833,7 +802,6 @@ export const notificacionService = {
                 console.warn('⚠️ [Notif] Excepción guardando en historial:', e);
             }
 
-            // Obtener tokens
             const { data: dispositivos } = await supabase
                 .from('dispositivos_push')
                 .select('expo_push_token')
@@ -871,10 +839,6 @@ export const notificacionService = {
         }
     },
 
-    /**
-     * ✅ Envía notificación masiva a todos los usuarios alcanzables.
-     * Nunca lanza.
-     */
     async enviarNotificacionMasiva(
         titulo: string,
         mensaje: string,
@@ -948,7 +912,6 @@ export const notificacionService = {
         try {
             console.log('🔔 [Notif] Notificando a admins sobre pedido #', pedido.id);
 
-            // ✅ Tomamos tokens desde dispositivos_push (no desde perfiles.fcm_token)
             const { data: admins, error: errorAdmins } = await supabase
                 .from('perfiles')
                 .select('id, nombre_cliente')
@@ -1017,6 +980,77 @@ export const notificacionService = {
             };
         } catch (error: any) {
             console.error('❌ [Notif] Error notificando admins:', error);
+            return { success: false, error: error?.message };
+        }
+    },
+
+    // ============================================================
+    // 🛵 NUEVO: NOTIFICAR AL REPARTIDOR QUE TIENE UN PEDIDO ASIGNADO
+    // ============================================================
+    async notificarRepartidorPedidoAsignado(
+        repartidorId: string,
+        pedido: {
+            id: number;
+            cliente_nombre?: string;
+            direccion?: string;
+            total?: number;
+            distancia_km?: number;
+            tiempo_estimado?: number;
+        },
+    ): Promise<{ success: boolean; enviados?: number; error?: any }> {
+        try {
+            if (!repartidorId) {
+                return { success: false, error: 'Sin repartidor' };
+            }
+
+            console.log('🛵 [Notif] Notificando al repartidor', repartidorId, 'pedido #', pedido.id);
+
+            const { data: dispositivos } = await supabase
+                .from('dispositivos_push')
+                .select('expo_push_token')
+                .eq('usuario_actual_id', repartidorId)
+                .eq('activo', true);
+
+            const tokens = (dispositivos || [])
+                .map((d: any) => d.expo_push_token)
+                .filter(esTokenExpoValido);
+
+            if (!tokens.length) {
+                console.log('ℹ️ [Notif] Repartidor sin tokens activos');
+                return { success: true, enviados: 0 };
+            }
+
+            const nombre = pedido.cliente_nombre || 'Cliente';
+            const total = pedido.total ? formatearPrecio(pedido.total) : '';
+            const distancia = pedido.distancia_km
+                ? `${pedido.distancia_km.toFixed(1)} km`
+                : '';
+            const tiempo = pedido.tiempo_estimado
+                ? `${pedido.tiempo_estimado} min`
+                : '';
+
+            const titulo = `🛵 Nuevo pedido #${pedido.id}`;
+            const cuerpo = [
+                nombre,
+                distancia,
+                tiempo,
+                total,
+            ].filter(Boolean).join(' · ') || 'Tenés un pedido asignado';
+
+            const resultado = await this.enviarNotificacionesMasivas(tokens, titulo, cuerpo, {
+                tipo: 'pedido',
+                pedidoId: pedido.id,
+                esParaRepartidor: true,
+                screen: 'Transmision',
+            });
+
+            return {
+                success: resultado.success,
+                enviados: resultado.resultados?.exitos ?? 0,
+                error: resultado.errores?.[0],
+            };
+        } catch (error: any) {
+            console.error('❌ [Notif] Error notificando al repartidor:', error);
             return { success: false, error: error?.message };
         }
     },
@@ -1103,6 +1137,7 @@ export const notificacionService = {
         clienteId: string,
         pedidoId: number,
         nuevoEstado: string,
+        repartidorNombre?: string,
     ): Promise<{ success: boolean; enviados?: number; error?: any }> {
         try {
             if (!clienteId) return { success: false, error: 'Sin cliente' };
@@ -1124,7 +1159,9 @@ export const notificacionService = {
                 },
                 en_camino: {
                     titulo: '🛵 ¡Salió volando!',
-                    cuerpo: `Tu pedido #${pedidoId} está en camino. Llega en un toque`,
+                    cuerpo: repartidorNombre
+                        ? `Tu pedido #${pedidoId} está en camino con ${repartidorNombre}. Llega en un toque`
+                        : `Tu pedido #${pedidoId} está en camino. Llega en un toque`,
                 },
                 entregado: {
                     titulo: '🎊 ¡Buen provecho!',
@@ -1247,7 +1284,7 @@ export const notificacionService = {
     },
 
     // ============================================================
-    // 📥 NOTIFICACIONES (con filtro de ocultas)
+    // 📥 NOTIFICACIONES
     // ============================================================
 
     async obtenerNotificacionesOcultas(usuarioId: string): Promise<number[]> {

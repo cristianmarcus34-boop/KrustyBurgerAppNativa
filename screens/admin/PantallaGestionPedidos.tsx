@@ -424,14 +424,16 @@ export default function PantallaGestionPedidos(props: any) {
       toast.exito(`Pedido #${id} → ${ESTADOS_PEDIDO[estado]?.label || estado}`);
 
       if (pedido.id_de_usuario) {
-        notificacionService.notificarClienteCambioEstado(
-          pedido.id_de_usuario,
-          id,
-          estado
-        ).catch((err) => {
-          console.warn('⚠️ Error notificando al cliente:', err);
-        });
-      }
+  const repartidorNombre = pedido.encabezado_repartidor || undefined;
+  notificacionService.notificarClienteCambioEstado(
+    pedido.id_de_usuario,
+    id,
+    estado,
+    repartidorNombre,
+  ).catch((err) => {
+    console.warn('⚠️ Error notificando al cliente:', err);
+  });
+}
 
       cargarPedidos();
     } catch (error) {

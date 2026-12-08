@@ -939,14 +939,19 @@ export default function PantallaTransmision(props: any) {
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
       toast.exito('🛵 Transmitiendo ubicación');
-
       if (!reanudar && pedido.id_de_usuario) {
         notificacionService
-          .notificarClienteCambioEstado(pedido.id_de_usuario, pedido.id, 'en_camino')
+          .notificarClienteCambioEstado(
+            pedido.id_de_usuario,
+            pedido.id,
+            'en_camino',
+            perfil.nombre_cliente || undefined,
+          )
           .catch((error) =>
             console.warn('⚠️ No se pudo notificar la salida del pedido:', error)
           );
       }
+
 
       watchRef.current = await Location.watchPositionAsync(
         {
