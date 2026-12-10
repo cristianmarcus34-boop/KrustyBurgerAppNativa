@@ -270,6 +270,8 @@ export default function PantallaBienvenida({ navigation }: any) {
                                 {
                                     backgroundColor: tema.colors.surface,
                                     borderColor: tema.colors.border,
+                                    left: '50%',
+                                    transform: [{ translateX: -(logoSize / 2 + 14 + 42) }],
                                 },
                             ]}
                         >
@@ -816,12 +818,14 @@ const estilos = StyleSheet.create({
         width: '100%',
     },
     logoConTemaRow: {
-        flexDirection: 'row',
+        width: '100%',
+        position: 'relative',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 14,
     },
     botonTemaBienvenida: {
+        position: 'absolute',
+        zIndex: 2,
         width: 42,
         height: 42,
         borderRadius: 21,
