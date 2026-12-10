@@ -1,5 +1,5 @@
 // screens/cliente/PantallaCheckout.tsx - V10 (Modal de transferencia mejorado + permisos amigables)
-import React, { useState, useRef, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -54,8 +54,7 @@ import { DireccionNormalizada } from '../../utils/ubicacionHelper';
 import { solicitarPermisosCompletosApp } from '../../utils/permisosHelper';
 import ModalDatoFaltante from '../../components/ModalDatoFaltante';
 import ModalPermisosCheckout from '../../components/ModalPermisosCheckout';
-
-const MapaSelector = lazy(() => import('../../components/Mapa'));
+import MapaSelector from '../../components/Mapa';
 
 // ============================================================
 // 🧮 SISTEMA DE TAMAÑOS RESPONSIVE
@@ -669,6 +668,7 @@ export default function PantallaCheckout(props: any) {
     useEffect(() => {
         if (pedidoIdTransferencia !== null) {
             setMostrarModalTransferencia(true);
+            setMostrarModalExito(false); // ✅ cierra el modal de éxito si quedó abierto
         }
     }, [pedidoIdTransferencia]);
 
@@ -1208,6 +1208,7 @@ export default function PantallaCheckout(props: any) {
             toast.advertencia('Ingresa una dirección de entrega');
             return;
         }
+        const metodoPagoAlCrear = metodoPago;
 
         const telefonoValido = telefono && telefono.trim().length >= 6;
         if (!telefonoValido) {
@@ -1265,7 +1266,7 @@ export default function PantallaCheckout(props: any) {
             total: resumen.totalFinal,
             costo_envio: resumen.costoEnvioFinal,
             items_json: items,
-            metodo_pago: metodoPago,
+            metodo_pago: metodoPagoAlCrear,
             tipo_entrega: tipoEntrega,
             notas,
             puntos_usados: cuponPuntosAplicado?.puntos_usados || 0,
@@ -1364,7 +1365,7 @@ export default function PantallaCheckout(props: any) {
             console.warn('⚠️ Error limpiando ubicación temporal (no rompe el flujo):', err);
         }
 
-        if (metodoPago === 'transferencia') {
+        if (metodoPagoAlCrear === 'transferencia') {
             setCargando(false);
             setPedidoIdTransferencia(pedidoId);
             return;
@@ -1405,6 +1406,7 @@ export default function PantallaCheckout(props: any) {
 
     const cerrarModalTransferencia = () => {
         setMostrarModalTransferencia(false);
+        setMostrarModalExito(false); // ✅ por si quedó abierto
         const pedidoId = pedidoIdTransferencia;
         setPedidoIdTransferencia(null);
         if (pedidoId) {
@@ -2644,16 +2646,14 @@ export default function PantallaCheckout(props: any) {
                 )}
 
                 {mostrarMapa && (
-                    <Suspense fallback={null}>
-                        <MapaSelector
-                            visible={mostrarMapa}
-                            onClose={() => setMostrarMapa(false)}
-                            onConfirmar={handleConfirmarUbicacion}
-                            ubicacionInicial={ubicacionSeleccionada || undefined}
-                            direccionInicial={direccion}
-                            titulo="📍 Seleccioná tu ubicación"
-                        />
-                    </Suspense>
+                    <MapaSelector
+                        visible={mostrarMapa}
+                        onClose={() => setMostrarMapa(false)}
+                        onConfirmar={handleConfirmarUbicacion}
+                        ubicacionInicial={ubicacionSeleccionada || undefined}
+                        direccionInicial={direccion}
+                        titulo="📍 Seleccioná tu ubicación"
+                    />
                 )}
 
                 {/* 💳 MÉTODO DE PAGO */}
@@ -3230,8 +3230,8 @@ export default function PantallaCheckout(props: any) {
                                     {envioGratisAplicado || envioGratisCupon
                                         ? 'GRATIS'
                                         : calculandoEnvio
-                                        ? 'Calculando...'
-                                        : formatearPrecio(costoEnvioCalculado)}
+                                            ? 'Calculando...'
+                                            : formatearPrecio(costoEnvioCalculado)}
                                 </Text>
                             </View>
                         )}
