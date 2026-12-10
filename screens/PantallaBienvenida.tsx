@@ -16,11 +16,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colores, Sizes, getTematica } from '../lib/colores';
+import { Colores, Sizes } from '../lib/colores';
 import { FUENTES, TAMANOS_DISPLAY } from '../lib/fuentes';
 import { tiendaAutenticacion } from '../stores/tiendaAutenticacion';
 import OnboardingPerfilFlow from '../components/OnboardingPerfilFlow';
 import { useEstadoApertura } from '../utils/horarioAtencion';
+import { useTema } from '../lib/theme';
 
 const logoImage = require('../assets/logo-krusty.png');
 
@@ -30,7 +31,11 @@ const TELEFONO_SOPORTE = '5491138305837'; // sin +, sin espacios
 export default function PantallaBienvenida({ navigation }: any) {
     const { width: winWidth, height: winHeight } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const temaClaro = getTematica('claro');
+    const { esOscuro, tema, toggleTema } = useTema();
+    const colorFondo = esOscuro ? '#0D0D0D' : (Colores.fondoClaro || '#F5F2ED');
+    const colorSuperficie = tema.colors.surface;
+    const colorTexto = tema.colors.text;
+    const colorBorde = tema.colors.border;
 
     const { perfil, sesion, actualizarPerfil } = tiendaAutenticacion();
 
@@ -192,17 +197,17 @@ export default function PantallaBienvenida({ navigation }: any) {
     };
 
     return (
-        <View style={estilos.contenedor}>
+        <View style={[estilos.contenedor, { backgroundColor: colorFondo }]}>
             {/* ✅ Fondo con gradiente suave */}
             <LinearGradient
-                colors={[Colores.fondoClaro || '#F5F2ED', '#FFFFFF', Colores.fondoClaro || '#F5F2ED']}
+                colors={esOscuro ? ['#0D0D0D', '#171717', '#0D0D0D'] : [Colores.fondoClaro || '#F5F2ED', '#FFFFFF', Colores.fondoClaro || '#F5F2ED']}
                 style={estilos.fondoGradiente}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
             />
 
             {/* ✅ Textura sutil de puntos */}
-            <View pointerEvents="none" style={estilos.texturaPuntos}>
+            <View pointerEvents="none" style={[estilos.texturaPuntos, { opacity: esOscuro ? 0.18 : 1 }]}>
                 {Array.from({ length: 30 }).map((_, i) => (
                     <View
                         key={i}
@@ -220,12 +225,12 @@ export default function PantallaBienvenida({ navigation }: any) {
 
             {/* 🆕 BOTÓN DE AYUDA (reemplaza el selector de idioma) */}
             <TouchableOpacity
-                style={[estilos.ayudaSelector, { top: insets.top + 16 }]}
+                style={[estilos.ayudaSelector, { top: insets.top + 16, backgroundColor: colorSuperficie, borderColor: colorBorde }]}
                 onPress={() => setMostrarModalAyuda(true)}
                 activeOpacity={0.7}
             >
-                <Ionicons name="help-circle-outline" size={18} color={Colores.textoOscuro} />
-                <Text style={estilos.ayudaSelectorTexto}>Ayuda</Text>
+                <Ionicons name="help-circle-outline" size={18} color={colorTexto} />
+                <Text style={[estilos.ayudaSelectorTexto, { color: colorTexto }]}>Ayuda</Text>
             </TouchableOpacity>
 
             <ScrollView
@@ -252,37 +257,62 @@ export default function PantallaBienvenida({ navigation }: any) {
                         }
                     ]}
                 >
-                    {/* Sello con logo */}
-                    <View style={estilos.logoSelloWrap}>
-                        <LinearGradient
-                            colors={[Colores.secundario, Colores.secundarioOscuro]}
-                            style={estilos.logoSelloBorde}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
+                    {/* Selector de tema a la izquierda del logo */}
+                    <View style={estilos.logoConTemaRow}>
+                        <TouchableOpacity
+                            onPress={() => { void toggleTema(); }}
+                            activeOpacity={0.75}
+                            accessibilityRole="button"
+                            accessibilityLabel={esOscuro ? 'Activar modo claro' : 'Activar modo oscuro'}
+                            accessibilityHint="Cambia el tema de toda la aplicación"
+                            style={[
+                                estilos.botonTemaBienvenida,
+                                {
+                                    backgroundColor: tema.colors.surface,
+                                    borderColor: tema.colors.border,
+                                },
+                            ]}
                         >
-                            <View style={estilos.logoSelloInterior}>
-                                <Image
-                                    source={logoImage}
-                                    style={[
-                                        estilos.logoImage,
-                                        {
-                                            width: logoSize,
-                                            height: logoSize,
-                                        }
-                                    ]}
-                                    resizeMode="contain"
-                                />
-                            </View>
-                        </LinearGradient>
+                            <Ionicons
+                                name={esOscuro ? 'sunny-outline' : 'moon-outline'}
+                                size={22}
+                                color={tema.colors.text}
+                            />
+                        </TouchableOpacity>
 
-                        {/* Badge de "Desde 2024" */}
-                        <View style={[estilos.badgeDesde, { backgroundColor: Colores.secundario }]}>
-                            <Text style={estilos.badgeDesdeTexto}>Desde 2024</Text>
+                        {/* Sello con logo */}
+                        <View style={estilos.logoSelloWrap}>
+                            <LinearGradient
+                                colors={[Colores.secundario, Colores.secundarioOscuro]}
+                                style={estilos.logoSelloBorde}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                            >
+                                <View style={[estilos.logoSelloInterior, { backgroundColor: colorSuperficie }]}>
+                                    <Image
+                                        source={logoImage}
+                                        style={[
+                                            estilos.logoImage,
+                                            {
+                                                width: logoSize,
+                                                height: logoSize,
+                                            }
+                                        ]}
+                                        resizeMode="contain"
+                                    />
+                                </View>
+                            </LinearGradient>
+
+                            {/* Badge de "Desde 2024" */}
+                            <View style={[estilos.badgeDesde, { backgroundColor: Colores.secundario }]}>
+                                <Text style={estilos.badgeDesdeTexto}>Desde 2024</Text>
+                            </View>
                         </View>
                     </View>
 
                     {/* Tagline */}
                     <Text style={[estilos.tagline, {
+                        color: colorTexto,
                         fontSize: isTablet ? 15 : isSmallPhone ? 12 : 13,
                     }]}>
                         Carne de verdad, sabor honesto
@@ -290,8 +320,10 @@ export default function PantallaBienvenida({ navigation }: any) {
 
                     {/* Ubicación */}
                     <View style={estilos.ubicacionRow}>
-                        <Ionicons name="location" size={isTablet ? 14 : 12} color={Colores.textoGris} />
+                        <Ionicons name="location" size={isTablet ? 14 : 12} color={tema.colors.text} />
                         <Text style={[estilos.ubicacionTexto, {
+                            color: colorTexto,
+                            opacity: esOscuro ? 0.72 : 0.8,
                             fontSize: isTablet ? 13 : isSmallPhone ? 10 : 11,
                         }]}>
                             San Francisco Solano, Quilmes
@@ -348,8 +380,8 @@ export default function PantallaBienvenida({ navigation }: any) {
                             style={[
                                 estilos.pilarCard,
                                 {
-                                    backgroundColor: Colores.fondoBlanco,
-                                    borderColor: pilar.color + '20',
+                                    backgroundColor: colorSuperficie,
+                                    borderColor: esOscuro ? colorBorde : pilar.color + '20',
                                     paddingVertical: isTablet ? 16 : pantallaCompacta ? 10 : 12,
                                     paddingHorizontal: isTablet ? 14 : 10,
                                 }
@@ -365,13 +397,14 @@ export default function PantallaBienvenida({ navigation }: any) {
                             <View style={estilos.pilarTextoWrap}>
                                 <Text style={[estilos.pilarTitulo, {
                                     fontSize: isTablet ? 13 : isSmallPhone ? 11 : 12,
-                                    color: Colores.textoOscuro,
+                                    color: colorTexto,
                                 }]}>
                                     {pilar.titulo}
                                 </Text>
                                 <Text style={[estilos.pilarDesc, {
                                     fontSize: isTablet ? 11 : isSmallPhone ? 9 : 10,
-                                    color: Colores.textoGris,
+                                    color: colorTexto,
+                                    opacity: esOscuro ? 0.72 : 0.8,
                                 }]}>
                                     {pilar.desc}
                                 </Text>
@@ -388,7 +421,7 @@ export default function PantallaBienvenida({ navigation }: any) {
                 {/* ✅ LÍNEA DECORATIVA */}
                 <View style={estilos.lineaDecorativa}>
                     <View style={estilos.lineaSegmento} />
-                    <Ionicons name="restaurant" size={14} color={Colores.textoGris + '40'} />
+                    <Ionicons name="restaurant" size={14} color={colorTexto} />
                     <View style={estilos.lineaSegmento} />
                 </View>
 
@@ -448,6 +481,7 @@ export default function PantallaBienvenida({ navigation }: any) {
                     <TouchableOpacity
                         style={[
                             estilos.botonRegistro,
+                            { backgroundColor: colorSuperficie, borderColor: Colores.primario },
                             {
                                 padding: buttonPadding + 2,
                                 borderRadius: Sizes.radius.md,
@@ -472,7 +506,8 @@ export default function PantallaBienvenida({ navigation }: any) {
                             </Text>
                             <Text style={[estilos.botonSubtexto, {
                                 fontSize: isTablet ? 12 : isSmallPhone ? 10 : 11,
-                                color: Colores.textoGris,
+                                color: colorTexto,
+                                opacity: esOscuro ? 0.72 : 0.8,
                             }]}>
                                 500 puntos de bienvenida
                             </Text>
@@ -490,13 +525,13 @@ export default function PantallaBienvenida({ navigation }: any) {
                                 padding: buttonPadding + 2,
                                 borderRadius: Sizes.radius.md,
                                 borderWidth: 1.5,
-                                borderColor: Colores.textoGris + '30',
+                                borderColor: esOscuro ? colorBorde : Colores.textoGris + '30',
                             }
                         ]}
                         onPress={() => navigation.navigate('Principal', { screen: 'Menu' })}
                         activeOpacity={0.8}
                     >
-                        <Ionicons name="restaurant-outline" size={buttonTextSize} color={Colores.textoGris} />
+                        <Ionicons name="restaurant-outline" size={buttonTextSize} color={colorTexto} />
                         <Text style={[
                             estilos.botonMenuTexto,
                             {
@@ -510,17 +545,17 @@ export default function PantallaBienvenida({ navigation }: any) {
 
                 {/* ✅ BADGES DE CONFIANZA */}
                 <Animated.View style={[estilos.badgesConfianza, { opacity: fadeAnim }]}>
-                    <View style={estilos.badgeConfianza}>
+                    <View style={[estilos.badgeConfianza, { backgroundColor: colorSuperficie, borderColor: colorBorde }]}>
                         <Ionicons name="shield-checkmark" size={12} color={Colores.verdeKrusty} />
-                        <Text style={estilos.badgeConfianzaTexto}>Pago seguro</Text>
+                        <Text style={[estilos.badgeConfianzaTexto, { color: colorTexto }]}>Pago seguro</Text>
                     </View>
-                    <View style={estilos.badgeConfianza}>
+                    <View style={[estilos.badgeConfianza, { backgroundColor: colorSuperficie, borderColor: colorBorde }]}>
                         <Ionicons name="time" size={12} color={Colores.azulHomero} />
-                        <Text style={estilos.badgeConfianzaTexto}>Delivery 30 min</Text>
+                        <Text style={[estilos.badgeConfianzaTexto, { color: colorTexto }]}>Delivery 30 min</Text>
                     </View>
-                    <View style={estilos.badgeConfianza}>
+                    <View style={[estilos.badgeConfianza, { backgroundColor: colorSuperficie, borderColor: colorBorde }]}>
                         <Ionicons name="headset" size={12} color={Colores.secundario} />
-                        <Text style={estilos.badgeConfianzaTexto}>Soporte 24/7</Text>
+                        <Text style={[estilos.badgeConfianzaTexto, { color: colorTexto }]}>Soporte 24/7</Text>
                     </View>
                 </Animated.View>
 
@@ -530,21 +565,22 @@ export default function PantallaBienvenida({ navigation }: any) {
 
                     <Text style={[estilos.footer, {
                         fontSize: isTablet ? 11 : 9,
-                        color: Colores.textoGris,
+                        color: colorTexto,
+                        opacity: esOscuro ? 0.75 : 0.85,
                     }]}>
                         © 2026 Krusty Burger · Todos los derechos reservados
                     </Text>
 
                     <Text style={[estilos.version, {
                         fontSize: isTablet ? 9 : 8,
-                        color: Colores.textoGris + '60',
+                        color: colorTexto,
                     }]}>
                         v1.0.0
                     </Text>
 
                     <View style={estilos.agenciaContainer}>
                         <TouchableOpacity
-                            style={estilos.agenciaContent}
+                            style={[estilos.agenciaContent, { backgroundColor: colorSuperficie, borderColor: colorBorde }]}
                             onPress={abrirWebAgencia}
                             activeOpacity={0.7}
                         >
@@ -559,13 +595,13 @@ export default function PantallaBienvenida({ navigation }: any) {
                             <View>
                                 <Text style={[estilos.agenciaTexto, {
                                     fontSize: isTablet ? 11 : 9,
-                                    color: Colores.textoGris,
+                                    color: colorTexto,
                                 }]}>
                                     Desarrollo Digital Powa
                                 </Text>
                                 <Text style={[estilos.agenciaSubtexto, {
                                     fontSize: isTablet ? 9 : 8,
-                                    color: Colores.textoGris + '80',
+                                    color: colorTexto,
                                 }]}>
                                     Socio tecnológico oficial
                                 </Text>
@@ -593,7 +629,7 @@ export default function PantallaBienvenida({ navigation }: any) {
                     onPress={() => setMostrarModalAyuda(false)}
                 >
                     <Pressable
-                        style={estilos.modalContent}
+                        style={[estilos.modalContent, { backgroundColor: colorSuperficie }]}
                         onPress={(e) => e.stopPropagation()}
                     >
                         {/* Header del modal */}
@@ -601,8 +637,8 @@ export default function PantallaBienvenida({ navigation }: any) {
                             <View style={estilos.modalIconWrap}>
                                 <Ionicons name="help-circle" size={26} color={Colores.secundario} />
                             </View>
-                            <Text style={estilos.modalTitulo}>¿En qué te ayudamos?</Text>
-                            <Text style={estilos.modalSubtitulo}>
+                            <Text style={[estilos.modalTitulo, { color: colorTexto }]}>¿En qué te ayudamos?</Text>
+                            <Text style={[estilos.modalSubtitulo, { color: colorTexto, opacity: 0.75 }]}>
                                 Elegí la opción que mejor se adapte a tu caso.
                             </Text>
 
@@ -635,7 +671,7 @@ export default function PantallaBienvenida({ navigation }: any) {
 
                         {/* Opción 1: Hacer un pedido */}
                         <TouchableOpacity
-                            style={estilos.modalOpcion}
+                            style={[estilos.modalOpcion, { backgroundColor: esOscuro ? '#242424' : Colores.fondoClaro + '80', borderColor: colorBorde }]}
                             onPress={handleHacerPedido}
                             activeOpacity={0.7}
                         >
@@ -643,15 +679,15 @@ export default function PantallaBienvenida({ navigation }: any) {
                                 <Ionicons name="restaurant" size={20} color={Colores.primario} />
                             </View>
                             <View style={estilos.modalOpcionTexto}>
-                                <Text style={estilos.modalOpcionTitulo}>Hacer un pedido</Text>
-                                <Text style={estilos.modalOpcionDesc}>Ir al menú y pedir en la app</Text>
+                                <Text style={[estilos.modalOpcionTitulo, { color: colorTexto }]}>Hacer un pedido</Text>
+                                <Text style={[estilos.modalOpcionDesc, { color: colorTexto, opacity: 0.72 }]}>Ir al menú y pedir en la app</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={18} color={Colores.textoGris} />
+                            <Ionicons name="chevron-forward" size={18} color={colorTexto} />
                         </TouchableOpacity>
 
                         {/* Opción 2: Problema con la app */}
                         <TouchableOpacity
-                            style={estilos.modalOpcion}
+                            style={[estilos.modalOpcion, { backgroundColor: esOscuro ? '#242424' : Colores.fondoClaro + '80', borderColor: colorBorde }]}
                             onPress={handleProblemaApp}
                             activeOpacity={0.7}
                         >
@@ -659,15 +695,15 @@ export default function PantallaBienvenida({ navigation }: any) {
                                 <Ionicons name="construct-outline" size={20} color={Colores.secundario} />
                             </View>
                             <View style={estilos.modalOpcionTexto}>
-                                <Text style={estilos.modalOpcionTitulo}>Problema con la app</Text>
-                                <Text style={estilos.modalOpcionDesc}>Errores, pagos o funcionamiento</Text>
+                                <Text style={[estilos.modalOpcionTitulo, { color: colorTexto }]}>Problema con la app</Text>
+                                <Text style={[estilos.modalOpcionDesc, { color: colorTexto, opacity: 0.72 }]}>Errores, pagos o funcionamiento</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={18} color={Colores.textoGris} />
+                            <Ionicons name="chevron-forward" size={18} color={colorTexto} />
                         </TouchableOpacity>
 
                         {/* Opción 3: Consultar por pedido */}
                         <TouchableOpacity
-                            style={estilos.modalOpcion}
+                            style={[estilos.modalOpcion, { backgroundColor: esOscuro ? '#242424' : Colores.fondoClaro + '80', borderColor: colorBorde }]}
                             onPress={handleConsultarPedido}
                             activeOpacity={0.7}
                         >
@@ -675,24 +711,24 @@ export default function PantallaBienvenida({ navigation }: any) {
                                 <Ionicons name="receipt-outline" size={20} color={Colores.verdeKrusty} />
                             </View>
                             <View style={estilos.modalOpcionTexto}>
-                                <Text style={estilos.modalOpcionTitulo}>Consultar por mi pedido</Text>
-                                <Text style={estilos.modalOpcionDesc}>Estado, demoras o cambios</Text>
+                                <Text style={[estilos.modalOpcionTitulo, { color: colorTexto }]}>Consultar por mi pedido</Text>
+                                <Text style={[estilos.modalOpcionDesc, { color: colorTexto, opacity: 0.72 }]}>Estado, demoras o cambios</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={18} color={Colores.textoGris} />
+                            <Ionicons name="chevron-forward" size={18} color={colorTexto} />
                         </TouchableOpacity>
 
                         {/* Nota */}
-                        <Text style={estilos.modalNota}>
+                        <Text style={[estilos.modalNota, { color: colorTexto, opacity: 0.72 }]}>
                             Para pedidos, usá siempre el menú de la app. Así podemos coordinar todo más rápido.
                         </Text>
 
                         {/* Botón cerrar */}
                         <TouchableOpacity
-                            style={estilos.modalCerrar}
+                            style={[estilos.modalCerrar, { backgroundColor: esOscuro ? '#303030' : Colores.fondoClaro }]}
                             onPress={() => setMostrarModalAyuda(false)}
                             activeOpacity={0.7}
                         >
-                            <Text style={estilos.modalCerrarTexto}>Cerrar</Text>
+                            <Text style={[estilos.modalCerrarTexto, { color: colorTexto }]}>Cerrar</Text>
                         </TouchableOpacity>
                     </Pressable>
                 </Pressable>
@@ -778,6 +814,25 @@ const estilos = StyleSheet.create({
     headerFranquicia: {
         alignItems: 'center',
         width: '100%',
+    },
+    logoConTemaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 14,
+    },
+    botonTemaBienvenida: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        elevation: 3,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.12,
+        shadowRadius: 4,
     },
     logoSelloWrap: {
         position: 'relative',
@@ -1119,7 +1174,7 @@ const estilos = StyleSheet.create({
     },
     version: {
         fontFamily: FUENTES.regular,
-        color: Colores.textoGris + '60',
+        color: Colores.textoGris,
         textAlign: 'center',
         marginTop: 3,
     },
@@ -1152,7 +1207,7 @@ const estilos = StyleSheet.create({
     },
     agenciaSubtexto: {
         fontFamily: FUENTES.regular,
-        color: Colores.textoGris + '80',
+        color: Colores.textoGris,
         marginTop: 1,
         letterSpacing: 0.2,
     },

@@ -1,4 +1,4 @@
-// screens/cliente/PantallaCheckout.tsx - V9 (Modal de permisos amigable)
+// screens/cliente/PantallaCheckout.tsx - V10 (Modal de transferencia mejorado + permisos amigables)
 import React, { useState, useRef, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import {
     View,
@@ -240,8 +240,8 @@ const calcularTamanosCheckout = (
     const transModalWidth = isDesktop ? 500 : isTablet ? 480 : width * 0.92;
     const transModalRadius = isSmallPhone ? 16 : 20;
     const transModalHeaderPaddingV = isSmallPhone ? 12 : 14;
-    const transModalHeaderIconSize = isSmallPhone ? 30 : 36;
-    const transModalHeaderTitleSize = isSmallPhone ? 14 : 16;
+    const transModalHeaderIconSize = isSmallPhone ? 26 : 30;
+    const transModalHeaderTitleSize = isSmallPhone ? 15 : 17;
     const transModalBodyPadding = isSmallPhone ? 16 : 20;
     const transModalMensajeSize = isSmallPhone ? 12 : 13;
     const transModalAliasPadding = isSmallPhone ? 12 : 14;
@@ -254,10 +254,10 @@ const calcularTamanosCheckout = (
     const transModalMontoLabelSize = isSmallPhone ? 11 : 12;
     const transModalMontoTextoSize = isSmallPhone ? 22 : 26;
     const transModalPedidoIdSize = isSmallPhone ? 12 : 13;
-    const transModalBotonPaddingV = isSmallPhone ? 10 : 12;
-    const transModalBotonRadius = isSmallPhone ? 8 : 10;
-    const transModalBotonTextSize = isSmallPhone ? 11 : 12;
-    const transModalBotonIconSize = isSmallPhone ? 16 : 18;
+    const transModalBotonPaddingV = isSmallPhone ? 11 : 13;
+    const transModalBotonRadius = isSmallPhone ? 10 : 12;
+    const transModalBotonTextSize = isSmallPhone ? 12 : 13;
+    const transModalBotonIconSize = isSmallPhone ? 17 : 19;
     const transModalFooterSize = isSmallPhone ? 10 : 11;
     const beneficiosPadding = isSmallPhone ? 12 : 14;
     const beneficiosRadius = isSmallPhone ? 12 : 14;
@@ -300,8 +300,10 @@ const calcularTamanosCheckout = (
     };
 };
 
-const ALIAS_TRANSFERENCIA = 'krustyburger2025';
+const TITULAR_TRANSFERENCIA = 'Cristian Alejandro Marcus';
+const ALIAS_TRANSFERENCIA = 'krustyburger2026';
 const CUENTA_TRANSFERENCIA = 'CBU: 0000003100088376133432';
+const WHATSAPP_LOCAL = '5491138305837';
 
 type ModoDireccion = 'vista' | 'texto' | 'formulario';
 
@@ -573,6 +575,7 @@ export default function PantallaCheckout(props: any) {
 
     const [mostrarModalTransferencia, setMostrarModalTransferencia] = useState(false);
     const [pedidoIdTransferencia, setPedidoIdTransferencia] = useState<number | null>(null);
+    const [datoCopiado, setDatoCopiado] = useState<'alias' | 'cbu' | null>(null);
     const [mostrarModalTelefono, setMostrarModalTelefono] = useState(false);
 
     // 🆕 Modal de permisos amigable
@@ -1150,7 +1153,28 @@ export default function PantallaCheckout(props: any) {
     const copiarAlias = async () => {
         await Clipboard.setStringAsync(ALIAS_TRANSFERENCIA);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
+        setDatoCopiado('alias');
         toast.exito('¡Alias copiado!');
+        setTimeout(() => setDatoCopiado(null), 2000);
+    };
+
+    const copiarCbu = async () => {
+        const cbuLimpio = CUENTA_TRANSFERENCIA.replace(/^CBU:\s*/i, '').trim();
+        await Clipboard.setStringAsync(cbuLimpio);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
+        setDatoCopiado('cbu');
+        toast.exito('¡CBU copiado!');
+        setTimeout(() => setDatoCopiado(null), 2000);
+    };
+
+    const enviarComprobanteWhatsApp = async () => {
+        const texto = `Hola! Te envío el comprobante de transferencia por ${formatearPrecio(totalFinal)} del pedido #${pedidoIdTransferencia}.`;
+        const url = `https://wa.me/${WHATSAPP_LOCAL}?text=${encodeURIComponent(texto)}`;
+        try {
+            await Linking.openURL(url);
+        } catch {
+            toast.error('No se pudo abrir WhatsApp');
+        }
     };
 
     const abrirBanco = async () => {
@@ -3380,12 +3404,13 @@ export default function PantallaCheckout(props: any) {
                 </View>
             </Modal>
 
-            {/* MODAL TRANSFERENCIA */}
+            {/* MODAL TRANSFERENCIA MEJORADO */}
             <Modal
                 visible={mostrarModalTransferencia}
                 transparent
                 animationType="fade"
                 statusBarTranslucent
+                onRequestClose={cerrarModalTransferencia}
             >
                 <View
                     style={{
@@ -3433,7 +3458,7 @@ export default function PantallaCheckout(props: any) {
                         </LinearGradient>
 
                         <ScrollView
-                            style={{ maxHeight: 500 }}
+                            style={{ maxHeight: 540 }}
                             contentContainerStyle={{ padding: tamanos.transModalBodyPadding }}
                             showsVerticalScrollIndicator={false}
                         >
@@ -3443,86 +3468,173 @@ export default function PantallaCheckout(props: any) {
                                     fontSize: tamanos.transModalMensajeSize,
                                     color: C.textSec,
                                     textAlign: 'center',
-                                    marginBottom: 16,
+                                    marginBottom: 14,
                                     includeFontPadding: false,
                                 }}
                                 allowFontScaling={false}
                             >
-                                Transferí el monto total y envianos el comprobante por WhatsApp para confirmar tu pedido.
+                                Transferí el monto exacto y mandanos el comprobante por WhatsApp para preparar tu pedido.
                             </Text>
 
+                            {/* TITULAR */}
                             <View
                                 style={{
-                                    backgroundColor: C.accentSoft,
-                                    borderRadius: 12,
-                                    padding: tamanos.transModalAliasPadding,
-                                    marginBottom: 12,
+                                    backgroundColor: colores.fondo,
+                                    borderRadius: 10,
+                                    paddingVertical: 9,
+                                    paddingHorizontal: 12,
+                                    marginBottom: 10,
+                                    borderWidth: 1,
+                                    borderColor: colores.border,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
                                 }}
                             >
                                 <Text
                                     style={{
                                         fontFamily: FUENTES.regular,
-                                        fontSize: tamanos.transModalAliasLabelSize,
+                                        fontSize: 12,
                                         color: C.textTer,
-                                        marginBottom: 4,
                                         includeFontPadding: false,
                                     }}
                                     allowFontScaling={false}
                                 >
-                                    ALIAS
+                                    Titular
                                 </Text>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <Text
+                                    style={{
+                                        fontFamily: FUENTES.display,
+                                        fontSize: 13,
+                                        color: C.text,
+                                        fontWeight: '600',
+                                        includeFontPadding: false,
+                                    }}
+                                    allowFontScaling={false}
+                                >
+                                    {TITULAR_TRANSFERENCIA}
+                                </Text>
+                            </View>
+
+                            {/* ALIAS */}
+                            <TouchableOpacity
+                                style={{
+                                    backgroundColor: C.accentSoft,
+                                    borderRadius: 12,
+                                    padding: tamanos.transModalAliasPadding,
+                                    marginBottom: 10,
+                                }}
+                                onPress={copiarAlias}
+                                activeOpacity={0.75}
+                            >
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.regular,
+                                            fontSize: tamanos.transModalAliasLabelSize,
+                                            color: C.textTer,
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                    >
+                                        ALIAS
+                                    </Text>
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.regular,
+                                            fontSize: 11,
+                                            color: C.accent,
+                                            fontWeight: '600',
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                    >
+                                        {datoCopiado === 'alias' ? '¡Copiado!' : 'Tocar para copiar'}
+                                    </Text>
+                                </View>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                                     <Text
                                         style={{
                                             fontFamily: FUENTES.display,
                                             fontSize: tamanos.transModalAliasTextoSize,
                                             color: C.accent,
                                             fontWeight: '700',
+                                            flex: 1,
                                             includeFontPadding: false,
                                         }}
                                         allowFontScaling={false}
+                                        selectable
                                     >
                                         {ALIAS_TRANSFERENCIA}
                                     </Text>
-                                    <TouchableOpacity onPress={copiarAlias} activeOpacity={0.7} hitSlop={8}>
-                                        <Ionicons name="copy-outline" size={20} color={C.accent} />
-                                    </TouchableOpacity>
+                                    <Ionicons
+                                        name={datoCopiado === 'alias' ? 'checkmark-circle' : 'copy-outline'}
+                                        size={20}
+                                        color={C.accent}
+                                    />
                                 </View>
-                            </View>
+                            </TouchableOpacity>
 
-                            <View
+                            {/* CBU / CVU */}
+                            <TouchableOpacity
                                 style={{
                                     backgroundColor: C.infoSoft,
                                     borderRadius: 12,
                                     padding: tamanos.transModalCbuPadding,
                                     marginBottom: 12,
                                 }}
+                                onPress={copiarCbu}
+                                activeOpacity={0.75}
                             >
-                                <Text
-                                    style={{
-                                        fontFamily: FUENTES.regular,
-                                        fontSize: tamanos.transModalCbuLabelSize,
-                                        color: C.textTer,
-                                        marginBottom: 4,
-                                        includeFontPadding: false,
-                                    }}
-                                    allowFontScaling={false}
-                                >
-                                    CBU
-                                </Text>
-                                <Text
-                                    style={{
-                                        fontFamily: FUENTES.mono,
-                                        fontSize: tamanos.transModalCbuTextoSize,
-                                        color: C.info,
-                                        includeFontPadding: false,
-                                    }}
-                                    allowFontScaling={false}
-                                >
-                                    {CUENTA_TRANSFERENCIA.replace('CBU: ', '')}
-                                </Text>
-                            </View>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.regular,
+                                            fontSize: tamanos.transModalCbuLabelSize,
+                                            color: C.textTer,
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                    >
+                                        CBU / CVU
+                                    </Text>
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.regular,
+                                            fontSize: 11,
+                                            color: C.info,
+                                            fontWeight: '600',
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                    >
+                                        {datoCopiado === 'cbu' ? '¡Copiado!' : 'Tocar para copiar'}
+                                    </Text>
+                                </View>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                    <Text
+                                        style={{
+                                            fontFamily: FUENTES.mono,
+                                            fontSize: tamanos.transModalCbuTextoSize,
+                                            color: C.info,
+                                            flex: 1,
+                                            includeFontPadding: false,
+                                        }}
+                                        allowFontScaling={false}
+                                        selectable
+                                    >
+                                        {CUENTA_TRANSFERENCIA.replace(/^CBU:\s*/i, '')}
+                                    </Text>
+                                    <Ionicons
+                                        name={datoCopiado === 'cbu' ? 'checkmark-circle' : 'copy-outline'}
+                                        size={18}
+                                        color={C.info}
+                                    />
+                                </View>
+                            </TouchableOpacity>
 
+                            {/* MONTO A TRANSFERIR */}
                             <View
                                 style={{
                                     backgroundColor: C.successSoft,
@@ -3570,6 +3682,7 @@ export default function PantallaCheckout(props: any) {
                                 </Text>
                             </View>
 
+                            {/* ABRIR MERCADO PAGO */}
                             <TouchableOpacity
                                 style={{
                                     backgroundColor: C.accent,
@@ -3599,6 +3712,37 @@ export default function PantallaCheckout(props: any) {
                                 </Text>
                             </TouchableOpacity>
 
+                            {/* ENVIAR COMPROBANTE POR WHATSAPP */}
+                            <TouchableOpacity
+                                style={{
+                                    backgroundColor: '#25D366',
+                                    paddingVertical: tamanos.transModalBotonPaddingV,
+                                    borderRadius: tamanos.transModalBotonRadius,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 8,
+                                    marginBottom: 10,
+                                }}
+                                onPress={enviarComprobanteWhatsApp}
+                                activeOpacity={0.85}
+                            >
+                                <Ionicons name="logo-whatsapp" size={tamanos.transModalBotonIconSize} color="#FFF" />
+                                <Text
+                                    style={{
+                                        fontFamily: FUENTES.display,
+                                        fontSize: tamanos.transModalBotonTextSize,
+                                        color: '#FFF',
+                                        fontWeight: '700',
+                                        includeFontPadding: false,
+                                    }}
+                                    allowFontScaling={false}
+                                >
+                                    Enviar comprobante
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* YA TRANSFERÍ */}
                             <TouchableOpacity
                                 style={{
                                     backgroundColor: C.success,
@@ -3638,7 +3782,7 @@ export default function PantallaCheckout(props: any) {
                                 }}
                                 allowFontScaling={false}
                             >
-                                Tu pedido se confirmará cuando verifiquemos el pago.
+                                Confirmamos tu pedido apenas recibamos y validemos el comprobante.
                             </Text>
                         </ScrollView>
                     </View>

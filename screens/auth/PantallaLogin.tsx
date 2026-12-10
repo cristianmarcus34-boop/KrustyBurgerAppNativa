@@ -1,5 +1,5 @@
-﻿// screens/auth/PantallaLogin.tsx - V3 FRANQUICIA + useColores + TOKENS
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+﻿// screens/auth/PantallaLogin.tsx - V4 FRANQUICIA + header completo visible
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -113,14 +113,13 @@ const calcularTamanosLogin = (
   const formRadius = isDesktop ? 28 : 24;
 
   const anchoUtil = Math.min(ancho - paddingHorizontal * 2, maxFormWidth);
-  // Sello más chico que en Bienvenida para que el form quede visible
   const logoBase = anchoUtil * 0.32;
-  const logoSize = isDesktop ? 110 : isTablet ? 100 : isSmall ? Math.min(logoBase, 72) : Math.min(logoBase, 90);
-  const logoMarginBottom = isSmall ? 8 : 12;
+  const logoSize = isDesktop ? 104 : isTablet ? 96 : isSmall ? Math.min(logoBase, 68) : Math.min(logoBase, 84);
+  const logoMarginBottom = isSmall ? 12 : 16;
 
-  const taglineSize = isDesktop ? 14 : isTablet ? 13 : isSmall ? 11 : 12;
-  const ubicacionSize = isDesktop ? 12 : isTablet ? 11.5 : isSmall ? 10 : 10.5;
-  const estadoTextoSize = isDesktop ? 12 : isTablet ? 11.5 : isSmall ? 10 : 10.5;
+  const taglineSize = isDesktop ? 15 : isTablet ? 14 : isSmall ? 12.5 : 13.5;
+  const ubicacionSize = isDesktop ? 13 : isTablet ? 12 : isSmall ? 11 : 11.5;
+  const estadoTextoSize = isDesktop ? 12.5 : isTablet ? 12 : isSmall ? 10.5 : 11;
 
   const formTitleSize = isDesktop ? 26 : isTablet ? 24 : isSmall ? 19 : 22;
   const formSubtitleSize = isDesktop ? 15 : isTablet ? 15 : isSmall ? 12.5 : 14;
@@ -144,7 +143,7 @@ const calcularTamanosLogin = (
 
   return {
     paddingHorizontal,
-    paddingTop: isSmall ? 8 : 12,
+    paddingTop: isSmall ? 12 : 16,
     paddingBottom: isSmall ? 20 : 30,
     maxFormWidth,
     formPadding,
@@ -180,13 +179,8 @@ export default function PantallaLogin(props: any) {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const navigation = useNavigation<Navigation>();
 
-  // 🎨 Colores del tema activo (claro/oscuro)
   const C = useColores();
-
-  // 🧱 Tokens semánticos
-  const { spacing, radius, motion, authBackground } = TOKENS;
-
-  // 🕒 Estado de apertura dinámico
+  const { motion, authBackground } = TOKENS;
   const estadoApertura = useEstadoApertura();
 
   const tamanos = useMemo(
@@ -222,8 +216,8 @@ export default function PantallaLogin(props: any) {
   const correoInputRef = useRef<TextInputInstance>(null);
   const contrasenaInputRef = useRef<TextInputInstance>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideUpAnim = useRef(new Animated.Value(50)).current;
-  const scaleAnim = useRef(new Animated.Value(0.9)).current;
+  const slideUpAnim = useRef(new Animated.Value(30)).current;
+  const scaleAnim = useRef(new Animated.Value(0.95)).current;
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -630,7 +624,6 @@ export default function PantallaLogin(props: any) {
     }
   };
 
-  // 🆕 "Ver el menú" → directo al menú (consistente con Bienvenida)
   const manejarVerMenu = async () => {
     try {
       const {
@@ -667,7 +660,7 @@ export default function PantallaLogin(props: any) {
 
   return (
     <View style={[estilos.contenedor, { backgroundColor: C.fondo }]}>
-      {/* 🎨 FONDO CÁLIDO CON MANCHAS (identidad de franquicia) */}
+      {/* 🎨 FONDO CÁLIDO CON MANCHAS */}
       <LinearGradient
         colors={authBackground.gradient as unknown as [string, string]}
         style={estilos.fondoGradiente}
@@ -747,30 +740,37 @@ export default function PantallaLogin(props: any) {
               </LinearGradient>
 
               <View style={[estilos.badgeDesde, { backgroundColor: C.accent, borderColor: C.surface }]}>
-                <Text style={estilos.badgeDesdeTexto}>Desde 2024</Text>
+                <Text style={estilos.badgeDesdeTexto} allowFontScaling={false}>
+                  Desde 2025
+                </Text>
               </View>
             </View>
 
+            {/* Texto 1: Tagline */}
             <Text
               style={[
                 estilos.tagline,
                 { fontSize: tamanos.taglineSize, color: C.text },
               ]}
+              numberOfLines={2}
               allowFontScaling={false}
             >
               Carne de verdad, sabor honesto
             </Text>
 
+            {/* Texto 2: Ubicación */}
             <View style={estilos.ubicacionRow}>
-              <Ionicons name="location" size={tamanos.ubicacionSize} color={C.textSecondary} />
+              <Ionicons name="location" size={tamanos.ubicacionSize + 1} color={C.textSecondary} />
               <Text
                 style={[estilos.ubicacionTexto, { fontSize: tamanos.ubicacionSize, color: C.textSecondary }]}
+                numberOfLines={1}
                 allowFontScaling={false}
               >
-                San Francisco Solano, Quilmes
+                Villa La Florida, Quilmes
               </Text>
             </View>
 
+            {/* Estado de apertura (ej: Abre 19:30 / Abierto) */}
             <View
               style={[
                 estilos.estadoBadge,
@@ -794,6 +794,7 @@ export default function PantallaLogin(props: any) {
                     color: estadoApertura.abierto ? C.success : C.danger,
                   },
                 ]}
+                numberOfLines={1}
                 allowFontScaling={false}
               >
                 {estadoApertura.textoBadge}
@@ -1152,7 +1153,6 @@ export default function PantallaLogin(props: any) {
               <Ionicons name="chevron-forward" size={16} color={C.textSecondary} />
             </TouchableOpacity>
 
-            {/* 🆕 BOTÓN TERCIARIO: Ver el menú */}
             <TouchableOpacity
               style={[
                 estilos.botonMenu,
@@ -1203,7 +1203,7 @@ export default function PantallaLogin(props: any) {
               style={[estilos.versionTexto, { fontSize: tamanos.versionTextSize, color: C.textTertiary }]}
               allowFontScaling={false}
             >
-              v1.0.3
+              v1.0.5
             </Text>
           </Animated.View>
         </ScrollView>
@@ -1224,10 +1224,10 @@ const estilos = StyleSheet.create({
   fondoDecorativo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
   manchaFondo: { position: 'absolute', borderRadius: 999 },
   keyboardView: { flex: 1 },
-  scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
+  scroll: { flexGrow: 1, alignItems: 'center' },
 
   // 🏷️ HEADER FRANQUICIA
-  headerFranquicia: { alignItems: 'center', width: '100%' },
+  headerFranquicia: { alignItems: 'center', width: '100%', zIndex: 2 },
   logoSelloWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
   logoSelloBorde: {
     padding: 3,
@@ -1241,7 +1241,7 @@ const estilos = StyleSheet.create({
   badgeDesde: {
     position: 'absolute',
     bottom: -4,
-    right: -6,
+    right: -8,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
@@ -1253,27 +1253,40 @@ const estilos = StyleSheet.create({
   },
   badgeDesdeTexto: {
     color: '#FFFFFF',
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: '700',
     letterSpacing: 0.5,
     fontFamily: FUENTES.regular,
   },
   tagline: {
     fontFamily: FUENTES.display,
-    fontWeight: '400',
+    fontWeight: '600',
     marginTop: 12,
     fontStyle: 'italic',
     textAlign: 'center',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
+    paddingHorizontal: 8,
   },
-  ubicacionRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  ubicacionTexto: { fontFamily: FUENTES.regular, letterSpacing: 0.2 },
+  ubicacionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 4,
+    paddingHorizontal: 8,
+  },
+  ubicacionTexto: {
+    fontFamily: FUENTES.regular,
+    letterSpacing: 0.2,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
   estadoBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
     marginTop: 8,
