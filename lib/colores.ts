@@ -536,3 +536,85 @@ export const GLASS = {
     border: 'rgba(255,255,255,0.50)',
   },
 };
+
+// ============================================================
+// 🧱 TOKENS SEMÁNTICOS (complementan DISENO, no lo duplican)
+// ============================================================
+// - Re-exportan Sizes/Typography/Shadows/GLASS (una sola fuente de verdad)
+// - Agregan: motion, authBackground, hitSlop, escalaTipografica
+// - Los COLORES no están acá: vienen de useColores() (lib/theme.tsx)
+// ============================================================
+
+// ---------- ESCALA TIPOGRÁFICA PROPORCIONAL (ratio 1.125) ----------
+// Para texto REGULAR (System/Roboto). NO para Simpsonfont:
+// para Simpsonfont usá TAMANOS_DISPLAY de lib/fuentes.ts.
+// Complementa getTypographyProporcional() (que recibe un fontSize fijo).
+export const escalaTipografica = (base: number = 16) => ({
+  xs: base * 0.75,      // 12
+  sm: base * 0.875,     // 14
+  base,                 // 16
+  lg: base * 1.125,     // 18
+  xl: base * 1.25,      // 20
+  '2xl': base * 1.5,    // 24
+  '3xl': base * 1.875,  // 30
+  '4xl': base * 2.25,   // 36
+});
+
+// ---------- MOTION (duraciones de animación) ----------
+// Alineadas con las que ya usan Login/Registro (800/600/400/250/150).
+export const Motion = {
+  duration: {
+    instant: 100,
+    fast: 150,
+    base: 250,
+    slow: 400,
+    slower: 600,
+    slowest: 800,
+  },
+} as const;
+
+// ---------- BACKGROUNDS DE AUTH (fondo cálido + manchas) ----------
+// Fijo (no cambia con dark mode) para dar identidad de franquicia.
+// Es el fondo que ya usa PantallaRegistro; Login se alinea a este.
+export const AuthBackground = {
+  gradient: ['#FFF9EF', '#FFF2E5'] as const,
+  manchaAmarilla: {
+    color: '#F5C518',
+    opacity: 0.13,
+    size: 250,
+    top: -125,
+    right: -95,
+  },
+  manchaCoral: {
+    color: '#E53935',
+    opacity: 0.08,
+    size: 210,
+    bottom: -115,
+    left: -100,
+  },
+} as const;
+
+// ---------- HIT SLOP (accesibilidad) ----------
+export const HitSlop = {
+  sm: { top: 8, bottom: 8, left: 8, right: 8 },
+  md: { top: 12, bottom: 12, left: 12, right: 12 },
+  lg: { top: 16, bottom: 16, left: 16, right: 16 },
+} as const;
+
+// ---------- TOKENS AGRUPADOS ----------
+export const TOKENS = {
+  // Re-export (una sola fuente de verdad)
+  spacing: Sizes.spacing,
+  radius: Sizes.radius,
+  typography: Typography,
+  shadows: Shadows,
+  glass: GLASS,
+
+  // Nuevos
+  motion: Motion,
+  authBackground: AuthBackground,
+  hitSlop: HitSlop,
+  escalaTipografica,
+} as const;
+
+export type Tokens = typeof TOKENS;

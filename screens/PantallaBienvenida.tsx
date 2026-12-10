@@ -1,4 +1,4 @@
-// screens/PantallaBienvenida.tsx - CON ONBOARDING POST-REGISTRO
+// screens/PantallaBienvenida.tsx - V4 FRANQUICIA + AYUDA + ESTADO DE APERTURA
 import React, { useEffect, useRef, useState } from 'react';
 import {
     View,
@@ -10,6 +10,8 @@ import {
     Animated,
     Image,
     Linking,
+    Modal,
+    Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,8 +20,12 @@ import { Colores, Sizes, getTematica } from '../lib/colores';
 import { FUENTES, TAMANOS_DISPLAY } from '../lib/fuentes';
 import { tiendaAutenticacion } from '../stores/tiendaAutenticacion';
 import OnboardingPerfilFlow from '../components/OnboardingPerfilFlow';
+import { useEstadoApertura } from '../utils/horarioAtencion';
 
 const logoImage = require('../assets/logo-krusty.png');
+
+// 📱 Número de soporte (cambialo por el real)
+const TELEFONO_SOPORTE = '5491138305837'; // sin +, sin espacios
 
 export default function PantallaBienvenida({ navigation }: any) {
     const { width: winWidth, height: winHeight } = useWindowDimensions();
@@ -28,36 +34,53 @@ export default function PantallaBienvenida({ navigation }: any) {
 
     const { perfil, sesion, actualizarPerfil } = tiendaAutenticacion();
 
+    // ✅ Estado de apertura dinámico (se actualiza cada minuto)
+    const estadoApertura = useEstadoApertura();
+
     const [featureExpandido, setFeatureExpandido] = useState<number | null>(null);
     const [mostrarOnboarding, setMostrarOnboarding] = useState(false);
+    const [mostrarModalAyuda, setMostrarModalAyuda] = useState(false);
     const pantallaCompacta = winHeight - insets.top - insets.bottom < 650;
 
     // ✅ Animaciones
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const scaleAnim = useRef(new Animated.Value(0.92)).current;
     const translateY = useRef(new Animated.Value(50)).current;
+    const logoScale = useRef(new Animated.Value(0.8)).current;
 
-    const featuresData = [
+    // ✅ Features como pilares de franquicia
+    const pilares = [
         {
             icon: 'restaurant',
-            text: 'Hamburguesas premium',
-            desc: 'Nuestras hamburguesas están hechas con carne 100% de primera calidad y los mejores ingredientes de Springfield. ¡La receta secreta de Krusty te va a encantar! 🍔',
+            titulo: 'Hamburguesas premium',
+            desc: 'Carne 100% de primera calidad',
             color: Colores.secundario,
-            iconBg: Colores.secundario + '20',
+            iconBg: Colores.secundario + '15',
+            badge: null,
         },
         {
             icon: 'star',
-            text: 'Ganá puntos Krusty',
-            desc: 'Cada compra te acerca a increíbles recompensas. Acumulá puntos y canjealos por descuentos exclusivos y envíos sin costo. ¡Mientras más sumás, más beneficios desbloqueás! ⭐',
+            titulo: 'Puntos Krusty',
+            desc: 'Ganá y canjeá recompensas',
             color: Colores.primario,
-            iconBg: Colores.primario + '20',
+            iconBg: Colores.primario + '15',
+            badge: '+500 pts',
         },
         {
             icon: 'bicycle',
-            text: 'Delivery en tiempo real',
-            desc: 'Seguí tu pedido en vivo desde que sale del local hasta que llega a tu puerta. ¡Nunca más esperar sin saber! 🚲',
+            titulo: 'Delivery en vivo',
+            desc: 'Seguí tu pedido en tiempo real',
             color: Colores.verdeKrusty,
-            iconBg: Colores.verdeKrusty + '20',
+            iconBg: Colores.verdeKrusty + '15',
+            badge: null,
+        },
+        {
+            icon: 'shield-checkmark',
+            titulo: 'Pago seguro',
+            desc: 'Efectivo, transferencia o QR',
+            color: Colores.azulHomero,
+            iconBg: Colores.azulHomero + '15',
+            badge: null,
         },
     ];
 
@@ -79,6 +102,13 @@ export default function PantallaBienvenida({ navigation }: any) {
                 duration: 700,
                 useNativeDriver: true,
             }),
+            Animated.spring(logoScale, {
+                toValue: 1,
+                friction: 8,
+                tension: 40,
+                delay: 200,
+                useNativeDriver: true,
+            }),
         ]).start();
     }, []);
 
@@ -98,13 +128,13 @@ export default function PantallaBienvenida({ navigation }: any) {
     const isTablet = winWidth >= 768;
     const isSmallPhone = winWidth < 375;
 
-    // ✅ Tamaños más compactos
-    const logoSize = isTablet ? 150 : pantallaCompacta ? 90 : isSmallPhone ? 110 : 130;
+    // ✅ Tamaños
+    const logoSize = isTablet ? 140 : pantallaCompacta ? 80 : isSmallPhone ? 100 : 115;
     const buttonTextSize = isTablet ? 16 : isSmallPhone ? 13 : 15;
     const buttonPadding = isTablet ? 14 : pantallaCompacta || isSmallPhone ? 9 : 12;
-    const featureIconSize = isTablet ? 20 : isSmallPhone ? 16 : 18;
+    const featureIconSize = isTablet ? 26 : isSmallPhone ? 20 : 22;
     const paddingHorizontal = isTablet ? 48 : isSmallPhone ? 20 : 24;
-    const paddingTop = insets.top + (isTablet ? 24 : pantallaCompacta ? 8 : 18);
+    const paddingTop = insets.top + (isTablet ? 24 : pantallaCompacta ? 8 : 16);
 
     const abrirWebAgencia = async () => {
         const url = 'https://www.agenciadigitalpowa.com.ar';
@@ -120,7 +150,6 @@ export default function PantallaBienvenida({ navigation }: any) {
         }
     };
 
-    // ✅ Handler para guardar datos del onboarding
     const handleGuardarDatoOnboarding = async (
         campo: 'telefono' | 'fecha_nacimiento',
         valor: string,
@@ -129,6 +158,37 @@ export default function PantallaBienvenida({ navigation }: any) {
         if (!resultado.success) {
             throw new Error(resultado.error || 'No se pudo guardar');
         }
+    };
+
+    // 🆕 Abrir WhatsApp con mensaje pre-cargado
+    const abrirWhatsAppSoporte = async (mensaje: string) => {
+        setMostrarModalAyuda(false);
+        const texto = encodeURIComponent(mensaje);
+        const url = `https://wa.me/${TELEFONO_SOPORTE}?text=${texto}`;
+        try {
+            const supported = await Linking.canOpenURL(url);
+            if (supported) {
+                await Linking.openURL(url);
+            } else {
+                console.warn('No se puede abrir WhatsApp');
+            }
+        } catch (error) {
+            console.error('Error abriendo WhatsApp:', error);
+        }
+    };
+
+    // 🆕 Handlers del modal de ayuda
+    const handleHacerPedido = () => {
+        setMostrarModalAyuda(false);
+        navigation.navigate('Principal', { screen: 'Menu' });
+    };
+
+    const handleProblemaApp = () => {
+        abrirWhatsAppSoporte('Hola, necesito ayuda con la app de Krusty Burger.');
+    };
+
+    const handleConsultarPedido = () => {
+        abrirWhatsAppSoporte('Hola, quiero consultar por mi pedido.');
     };
 
     return (
@@ -141,10 +201,31 @@ export default function PantallaBienvenida({ navigation }: any) {
                 end={{ x: 1, y: 1 }}
             />
 
-            {/* ✅ SELECTOR DE IDIOMA */}
-            <TouchableOpacity style={[estilos.idiomaSelector, { top: insets.top + 16 }]}>
-                <Ionicons name="language" size={18} color={Colores.textoOscuro} />
-                <Text style={estilos.idiomaSelectorTexto}>ES</Text>
+            {/* ✅ Textura sutil de puntos */}
+            <View pointerEvents="none" style={estilos.texturaPuntos}>
+                {Array.from({ length: 30 }).map((_, i) => (
+                    <View
+                        key={i}
+                        style={[
+                            estilos.puntoTextura,
+                            {
+                                top: `${(i * 13) % 100}%`,
+                                left: `${(i * 27) % 100}%`,
+                                opacity: 0.06,
+                            },
+                        ]}
+                    />
+                ))}
+            </View>
+
+            {/* 🆕 BOTÓN DE AYUDA (reemplaza el selector de idioma) */}
+            <TouchableOpacity
+                style={[estilos.ayudaSelector, { top: insets.top + 16 }]}
+                onPress={() => setMostrarModalAyuda(true)}
+                activeOpacity={0.7}
+            >
+                <Ionicons name="help-circle-outline" size={18} color={Colores.textoOscuro} />
+                <Text style={estilos.ayudaSelectorTexto}>Ayuda</Text>
             </TouchableOpacity>
 
             <ScrollView
@@ -160,127 +241,170 @@ export default function PantallaBienvenida({ navigation }: any) {
                 showsVerticalScrollIndicator={false}
                 bounces={false}
             >
-                {/* ✅ LOGO SOLO (sin título ni subtítulo) */}
+                {/* ✅ HEADER DE FRANQUICIA */}
                 <Animated.View
                     style={[
-                        estilos.logo,
+                        estilos.headerFranquicia,
                         {
-                            marginBottom: isTablet ? 20 : pantallaCompacta ? 8 : 16,
                             opacity: fadeAnim,
-                            transform: [{ scale: scaleAnim }, { translateY: translateY }],
+                            transform: [{ scale: logoScale }, { translateY: translateY }],
+                            marginBottom: isTablet ? 24 : pantallaCompacta ? 12 : 20,
                         }
                     ]}
                 >
-                    <Image
-                        source={logoImage}
-                        style={[
-                            estilos.logoImage,
-                            {
-                                width: logoSize,
-                                height: logoSize,
-                            }
-                        ]}
-                        resizeMode="contain"
-                    />
-                </Animated.View>
-
-                {/* ✅ FEATURES EXPANDIBLES */}
-                <View style={[estilos.features, { marginBottom: isTablet ? 20 : pantallaCompacta ? 10 : 16 }]}>
-                    {featuresData.map((item, index) => {
-                        const expandido = featureExpandido === index;
-
-                        return (
-                            <TouchableOpacity
-                                key={index}
-                                activeOpacity={0.9}
-                                onPress={() => setFeatureExpandido(expandido ? null : index)}
-                                style={styles.featureTouch}
-                            >
-                                <Animated.View
+                    {/* Sello con logo */}
+                    <View style={estilos.logoSelloWrap}>
+                        <LinearGradient
+                            colors={[Colores.secundario, Colores.secundarioOscuro]}
+                            style={estilos.logoSelloBorde}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                        >
+                            <View style={estilos.logoSelloInterior}>
+                                <Image
+                                    source={logoImage}
                                     style={[
-                                        estilos.featureItem,
+                                        estilos.logoImage,
                                         {
-                                            opacity: fadeAnim,
-                                            transform: [{ translateY: translateY }],
-                                            backgroundColor: expandido
-                                                ? item.color + '15'
-                                                : Colores.fondoBlanco,
-                                            borderColor: expandido
-                                                ? item.color + '40'
-                                                : Colores.fondoClaro,
-                                            paddingVertical: expandido ? 14 : 10,
+                                            width: logoSize,
+                                            height: logoSize,
                                         }
                                     ]}
-                                >
-                                    <View style={estilos.featureHeader}>
-                                        <View style={[estilos.featureIconWrapper, { backgroundColor: item.iconBg }]}>
-                                            <Ionicons
-                                                name={item.icon as any}
-                                                size={featureIconSize}
-                                                color={item.color}
-                                            />
-                                        </View>
+                                    resizeMode="contain"
+                                />
+                            </View>
+                        </LinearGradient>
 
-                                        <Text style={[
-                                            estilos.featureTexto,
-                                            {
-                                                fontSize: isTablet ? 16 : isSmallPhone ? 14 : 15,
-                                                color: Colores.textoOscuro,
-                                            }
-                                        ]}>
-                                            {item.text}
-                                        </Text>
+                        {/* Badge de "Desde 2024" */}
+                        <View style={[estilos.badgeDesde, { backgroundColor: Colores.secundario }]}>
+                            <Text style={estilos.badgeDesdeTexto}>Desde 2024</Text>
+                        </View>
+                    </View>
 
-                                        <Ionicons
-                                            name={expandido ? "chevron-up" : "chevron-down"}
-                                            size={18}
-                                            color={expandido ? item.color : Colores.textoGris}
-                                        />
-                                    </View>
+                    {/* Tagline */}
+                    <Text style={[estilos.tagline, {
+                        fontSize: isTablet ? 15 : isSmallPhone ? 12 : 13,
+                    }]}>
+                        Carne de verdad, sabor honesto
+                    </Text>
 
-                                    {expandido && (
-                                        <View style={estilos.featureDescContainer}>
-                                            <Text style={[estilos.featureDesc, {
-                                                fontSize: isTablet ? 13 : 11,
-                                                color: Colores.textoOscuro,
-                                            }]}>
-                                                {item.desc}
-                                            </Text>
-                                            <TouchableOpacity
-                                                style={[
-                                                    estilos.featureDescBoton,
-                                                    {
-                                                        backgroundColor: item.color,
-                                                        paddingHorizontal: isTablet ? 18 : 12,
-                                                        paddingVertical: isTablet ? 6 : 5,
-                                                    }
-                                                ]}
-                                                onPress={() => setFeatureExpandido(null)}
-                                            >
-                                                <Text style={[estilos.featureDescBotonTexto, { fontSize: isTablet ? 13 : 11 }]}>
-                                                    Entendido
-                                                </Text>
-                                            </TouchableOpacity>
-                                        </View>
-                                    )}
-                                </Animated.View>
-                            </TouchableOpacity>
-                        );
-                    })}
+                    {/* Ubicación */}
+                    <View style={estilos.ubicacionRow}>
+                        <Ionicons name="location" size={isTablet ? 14 : 12} color={Colores.textoGris} />
+                        <Text style={[estilos.ubicacionTexto, {
+                            fontSize: isTablet ? 13 : isSmallPhone ? 10 : 11,
+                        }]}>
+                            San Francisco Solano, Quilmes
+                        </Text>
+                    </View>
+
+                    {/* 🆕 BADGE DE ESTADO DE APERTURA */}
+                    <View style={[
+                        estilos.estadoBadge,
+                        {
+                            backgroundColor: estadoApertura.abierto
+                                ? Colores.verdeKrusty + '15'
+                                : Colores.secundario + '15',
+                            borderColor: estadoApertura.abierto
+                                ? Colores.verdeKrusty + '40'
+                                : Colores.secundario + '40',
+                        }
+                    ]}>
+                        <View style={[
+                            estilos.estadoDot,
+                            {
+                                backgroundColor: estadoApertura.abierto
+                                    ? Colores.verdeKrusty
+                                    : Colores.secundario,
+                            }
+                        ]} />
+                        <Text style={[
+                            estilos.estadoTexto,
+                            {
+                                color: estadoApertura.abierto
+                                    ? Colores.verdeKrusty
+                                    : Colores.secundario,
+                            }
+                        ]}>
+                            {estadoApertura.textoBadge}
+                        </Text>
+                    </View>
+                </Animated.View>
+
+                {/* ✅ PILARES DE FRANQUICIA (grid 2 columnas) */}
+                <Animated.View
+                    style={[
+                        estilos.pilaresGrid,
+                        {
+                            opacity: fadeAnim,
+                            transform: [{ translateY: translateY }],
+                            marginBottom: isTablet ? 24 : pantallaCompacta ? 12 : 20,
+                        }
+                    ]}
+                >
+                    {pilares.map((pilar, index) => (
+                        <View
+                            key={index}
+                            style={[
+                                estilos.pilarCard,
+                                {
+                                    backgroundColor: Colores.fondoBlanco,
+                                    borderColor: pilar.color + '20',
+                                    paddingVertical: isTablet ? 16 : pantallaCompacta ? 10 : 12,
+                                    paddingHorizontal: isTablet ? 14 : 10,
+                                }
+                            ]}
+                        >
+                            <View style={[estilos.pilarIconWrap, { backgroundColor: pilar.iconBg }]}>
+                                <Ionicons
+                                    name={pilar.icon as any}
+                                    size={featureIconSize}
+                                    color={pilar.color}
+                                />
+                            </View>
+                            <View style={estilos.pilarTextoWrap}>
+                                <Text style={[estilos.pilarTitulo, {
+                                    fontSize: isTablet ? 13 : isSmallPhone ? 11 : 12,
+                                    color: Colores.textoOscuro,
+                                }]}>
+                                    {pilar.titulo}
+                                </Text>
+                                <Text style={[estilos.pilarDesc, {
+                                    fontSize: isTablet ? 11 : isSmallPhone ? 9 : 10,
+                                    color: Colores.textoGris,
+                                }]}>
+                                    {pilar.desc}
+                                </Text>
+                            </View>
+                            {pilar.badge && (
+                                <View style={[estilos.pilarBadge, { backgroundColor: pilar.color }]}>
+                                    <Text style={estilos.pilarBadgeTexto}>{pilar.badge}</Text>
+                                </View>
+                            )}
+                        </View>
+                    ))}
+                </Animated.View>
+
+                {/* ✅ LÍNEA DECORATIVA */}
+                <View style={estilos.lineaDecorativa}>
+                    <View style={estilos.lineaSegmento} />
+                    <Ionicons name="restaurant" size={14} color={Colores.textoGris + '40'} />
+                    <View style={estilos.lineaSegmento} />
                 </View>
 
-                {/* ✅ BOTONES */}
+                {/* ✅ BOTONES CON JERARQUÍA */}
                 <Animated.View
                     style={[
                         estilos.botones,
                         {
                             opacity: fadeAnim,
                             transform: [{ translateY: translateY }],
-                            gap: isTablet ? 10 : 8,
-                            marginBottom: isTablet ? 20 : pantallaCompacta ? 10 : 16,
+                            gap: isTablet ? 12 : 10,
+                            marginBottom: isTablet ? 24 : pantallaCompacta ? 12 : 20,
                         }
                     ]}
                 >
+                    {/* Botón principal: Iniciar sesión */}
                     <TouchableOpacity
                         style={estilos.botonIngresar}
                         onPress={() => navigation.navigate('Login')}
@@ -292,29 +416,40 @@ export default function PantallaBienvenida({ navigation }: any) {
                                 estilos.botonGradient,
                                 {
                                     borderRadius: Sizes.radius.md,
-                                    paddingVertical: buttonPadding,
+                                    paddingVertical: buttonPadding + 2,
                                 }
                             ]}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                         >
-                            <Ionicons name="log-in" size={buttonTextSize} color={Colores.textoClaro} />
-                            <Text style={[
-                                estilos.botonIngresarTexto,
-                                {
-                                    fontSize: isTablet ? 18 : isSmallPhone ? 15 : 16,
-                                }
-                            ]}>
-                                Iniciar Sesión
-                            </Text>
+                            <View style={estilos.botonIconWrap}>
+                                <Ionicons name="log-in" size={buttonTextSize} color={Colores.textoClaro} />
+                            </View>
+                            <View style={estilos.botonTextoWrap}>
+                                <Text style={[
+                                    estilos.botonIngresarTexto,
+                                    {
+                                        fontSize: isTablet ? 17 : isSmallPhone ? 14 : 15,
+                                    }
+                                ]}>
+                                    Iniciar sesión
+                                </Text>
+                                <Text style={[estilos.botonSubtexto, {
+                                    fontSize: isTablet ? 12 : isSmallPhone ? 10 : 11,
+                                }]}>
+                                    Ya sos parte del club
+                                </Text>
+                            </View>
+                            <Ionicons name="arrow-forward" size={18} color={Colores.textoClaro} />
                         </LinearGradient>
                     </TouchableOpacity>
 
+                    {/* Botón secundario: Crear cuenta */}
                     <TouchableOpacity
                         style={[
                             estilos.botonRegistro,
                             {
-                                padding: buttonPadding,
+                                padding: buttonPadding + 2,
                                 borderRadius: Sizes.radius.md,
                                 borderWidth: isTablet ? 2 : 1.5,
                                 borderColor: Colores.primario,
@@ -323,29 +458,73 @@ export default function PantallaBienvenida({ navigation }: any) {
                         onPress={() => navigation.navigate('Registro')}
                         activeOpacity={0.8}
                     >
-                        <Ionicons name="person-add" size={buttonTextSize + 2} color={Colores.primario} />
-                        <Text style={[
-                            estilos.botonRegistroTexto,
-                            {
-                                fontSize: isTablet ? 18 : isSmallPhone ? 15 : 16,
-                            }
-                        ]}>
-                            Crear Cuenta
-                        </Text>
+                        <View style={[estilos.botonIconWrapSecundario, { backgroundColor: Colores.primario + '15' }]}>
+                            <Ionicons name="person-add" size={buttonTextSize + 2} color={Colores.primario} />
+                        </View>
+                        <View style={estilos.botonTextoWrap}>
+                            <Text style={[
+                                estilos.botonRegistroTexto,
+                                {
+                                    fontSize: isTablet ? 17 : isSmallPhone ? 14 : 15,
+                                }
+                            ]}>
+                                Crear cuenta
+                            </Text>
+                            <Text style={[estilos.botonSubtexto, {
+                                fontSize: isTablet ? 12 : isSmallPhone ? 10 : 11,
+                                color: Colores.textoGris,
+                            }]}>
+                                500 puntos de bienvenida
+                            </Text>
+                        </View>
+                        <View style={[estilos.badgeNuevo, { backgroundColor: Colores.primario }]}>
+                            <Text style={estilos.badgeNuevoTexto}>GRATIS</Text>
+                        </View>
                     </TouchableOpacity>
 
+                    {/* Botón terciario: Ver el menú */}
                     <TouchableOpacity
-                        style={estilos.botonInvitado}
-                        onPress={() => navigation.navigate('Principal')}
-                        activeOpacity={0.6}
+                        style={[
+                            estilos.botonMenu,
+                            {
+                                padding: buttonPadding + 2,
+                                borderRadius: Sizes.radius.md,
+                                borderWidth: 1.5,
+                                borderColor: Colores.textoGris + '30',
+                            }
+                        ]}
+                        onPress={() => navigation.navigate('Principal', { screen: 'Menu' })}
+                        activeOpacity={0.8}
                     >
-                        <Text style={[estilos.botonInvitadoTexto, { fontSize: isTablet ? 13 : 11 }]}>
-                            Ver menú como invitado
+                        <Ionicons name="restaurant-outline" size={buttonTextSize} color={Colores.textoGris} />
+                        <Text style={[
+                            estilos.botonMenuTexto,
+                            {
+                                fontSize: isTablet ? 15 : isSmallPhone ? 13 : 14,
+                            }
+                        ]}>
+                            Ver el menú
                         </Text>
                     </TouchableOpacity>
                 </Animated.View>
 
-                {/* ✅ FOOTER */}
+                {/* ✅ BADGES DE CONFIANZA */}
+                <Animated.View style={[estilos.badgesConfianza, { opacity: fadeAnim }]}>
+                    <View style={estilos.badgeConfianza}>
+                        <Ionicons name="shield-checkmark" size={12} color={Colores.verdeKrusty} />
+                        <Text style={estilos.badgeConfianzaTexto}>Pago seguro</Text>
+                    </View>
+                    <View style={estilos.badgeConfianza}>
+                        <Ionicons name="time" size={12} color={Colores.azulHomero} />
+                        <Text style={estilos.badgeConfianzaTexto}>Delivery 30 min</Text>
+                    </View>
+                    <View style={estilos.badgeConfianza}>
+                        <Ionicons name="headset" size={12} color={Colores.secundario} />
+                        <Text style={estilos.badgeConfianzaTexto}>Soporte 24/7</Text>
+                    </View>
+                </Animated.View>
+
+                {/* ✅ FOOTER CON SELLO DE CALIDAD */}
                 <Animated.View style={[estilos.footerContainer, { opacity: fadeAnim }]}>
                     <View style={estilos.footerDivider} />
 
@@ -353,7 +532,7 @@ export default function PantallaBienvenida({ navigation }: any) {
                         fontSize: isTablet ? 11 : 9,
                         color: Colores.textoGris,
                     }]}>
-                        © 2026 Krusty Burger
+                        © 2026 Krusty Burger · Todos los derechos reservados
                     </Text>
 
                     <Text style={[estilos.version, {
@@ -372,17 +551,25 @@ export default function PantallaBienvenida({ navigation }: any) {
                             <Image
                                 source={require('../assets/logo-agencia.png')}
                                 style={{
-                                    width: isTablet ? 35 : 30,
-                                    height: isTablet ? 35 : 30,
+                                    width: isTablet ? 32 : 28,
+                                    height: isTablet ? 32 : 28,
                                     resizeMode: 'contain',
                                 }}
                             />
-                            <Text style={[estilos.agenciaTexto, {
-                                fontSize: isTablet ? 11 : 9,
-                                color: Colores.textoGris,
-                            }]}>
-                                Desarrollo Digital Powa
-                            </Text>
+                            <View>
+                                <Text style={[estilos.agenciaTexto, {
+                                    fontSize: isTablet ? 11 : 9,
+                                    color: Colores.textoGris,
+                                }]}>
+                                    Desarrollo Digital Powa
+                                </Text>
+                                <Text style={[estilos.agenciaSubtexto, {
+                                    fontSize: isTablet ? 9 : 8,
+                                    color: Colores.textoGris + '80',
+                                }]}>
+                                    Socio tecnológico oficial
+                                </Text>
+                            </View>
                             <Ionicons
                                 name="open-outline"
                                 size={isTablet ? 12 : 10}
@@ -392,6 +579,124 @@ export default function PantallaBienvenida({ navigation }: any) {
                     </View>
                 </Animated.View>
             </ScrollView>
+
+            {/* 🆕 MODAL DE AYUDA */}
+            <Modal
+                visible={mostrarModalAyuda}
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+                onRequestClose={() => setMostrarModalAyuda(false)}
+            >
+                <Pressable
+                    style={estilos.modalOverlay}
+                    onPress={() => setMostrarModalAyuda(false)}
+                >
+                    <Pressable
+                        style={estilos.modalContent}
+                        onPress={(e) => e.stopPropagation()}
+                    >
+                        {/* Header del modal */}
+                        <View style={estilos.modalHeader}>
+                            <View style={estilos.modalIconWrap}>
+                                <Ionicons name="help-circle" size={26} color={Colores.secundario} />
+                            </View>
+                            <Text style={estilos.modalTitulo}>¿En qué te ayudamos?</Text>
+                            <Text style={estilos.modalSubtitulo}>
+                                Elegí la opción que mejor se adapte a tu caso.
+                            </Text>
+
+                            {/* 🆕 ESTADO DE APERTURA EN EL MODAL */}
+                            <View style={[
+                                estilos.modalEstadoWrap,
+                                {
+                                    backgroundColor: estadoApertura.abierto
+                                        ? Colores.verdeKrusty + '10'
+                                        : Colores.secundario + '10',
+                                }
+                            ]}>
+                                <Ionicons
+                                    name={estadoApertura.abierto ? 'checkmark-circle' : 'time-outline'}
+                                    size={14}
+                                    color={estadoApertura.abierto ? Colores.verdeKrusty : Colores.secundario}
+                                />
+                                <Text style={[
+                                    estilos.modalEstadoTexto,
+                                    {
+                                        color: estadoApertura.abierto
+                                            ? Colores.verdeKrusty
+                                            : Colores.secundario,
+                                    }
+                                ]}>
+                                    {estadoApertura.textoLargo}
+                                </Text>
+                            </View>
+                        </View>
+
+                        {/* Opción 1: Hacer un pedido */}
+                        <TouchableOpacity
+                            style={estilos.modalOpcion}
+                            onPress={handleHacerPedido}
+                            activeOpacity={0.7}
+                        >
+                            <View style={[estilos.modalOpcionIcon, { backgroundColor: Colores.primario + '15' }]}>
+                                <Ionicons name="restaurant" size={20} color={Colores.primario} />
+                            </View>
+                            <View style={estilos.modalOpcionTexto}>
+                                <Text style={estilos.modalOpcionTitulo}>Hacer un pedido</Text>
+                                <Text style={estilos.modalOpcionDesc}>Ir al menú y pedir en la app</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color={Colores.textoGris} />
+                        </TouchableOpacity>
+
+                        {/* Opción 2: Problema con la app */}
+                        <TouchableOpacity
+                            style={estilos.modalOpcion}
+                            onPress={handleProblemaApp}
+                            activeOpacity={0.7}
+                        >
+                            <View style={[estilos.modalOpcionIcon, { backgroundColor: Colores.secundario + '15' }]}>
+                                <Ionicons name="construct-outline" size={20} color={Colores.secundario} />
+                            </View>
+                            <View style={estilos.modalOpcionTexto}>
+                                <Text style={estilos.modalOpcionTitulo}>Problema con la app</Text>
+                                <Text style={estilos.modalOpcionDesc}>Errores, pagos o funcionamiento</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color={Colores.textoGris} />
+                        </TouchableOpacity>
+
+                        {/* Opción 3: Consultar por pedido */}
+                        <TouchableOpacity
+                            style={estilos.modalOpcion}
+                            onPress={handleConsultarPedido}
+                            activeOpacity={0.7}
+                        >
+                            <View style={[estilos.modalOpcionIcon, { backgroundColor: Colores.verdeKrusty + '15' }]}>
+                                <Ionicons name="receipt-outline" size={20} color={Colores.verdeKrusty} />
+                            </View>
+                            <View style={estilos.modalOpcionTexto}>
+                                <Text style={estilos.modalOpcionTitulo}>Consultar por mi pedido</Text>
+                                <Text style={estilos.modalOpcionDesc}>Estado, demoras o cambios</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color={Colores.textoGris} />
+                        </TouchableOpacity>
+
+                        {/* Nota */}
+                        <Text style={estilos.modalNota}>
+                            Para pedidos, usá siempre el menú de la app. Así podemos coordinar todo más rápido.
+                        </Text>
+
+                        {/* Botón cerrar */}
+                        <TouchableOpacity
+                            style={estilos.modalCerrar}
+                            onPress={() => setMostrarModalAyuda(false)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={estilos.modalCerrarTexto}>Cerrar</Text>
+                        </TouchableOpacity>
+                    </Pressable>
+                </Pressable>
+            </Modal>
 
             {/* ✅ ONBOARDING POST-REGISTRO */}
             <OnboardingPerfilFlow
@@ -407,12 +712,6 @@ export default function PantallaBienvenida({ navigation }: any) {
 // ============================================================
 // 🎨 ESTILOS
 // ============================================================
-const styles = StyleSheet.create({
-    featureTouch: {
-        width: '100%',
-    },
-});
-
 const estilos = StyleSheet.create({
     contenedor: {
         flex: 1,
@@ -425,6 +724,20 @@ const estilos = StyleSheet.create({
         right: 0,
         bottom: 0,
     },
+    texturaPuntos: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+    },
+    puntoTextura: {
+        position: 'absolute',
+        width: 3,
+        height: 3,
+        borderRadius: 1.5,
+        backgroundColor: Colores.textoOscuro,
+    },
     scroll: {
         flexGrow: 1,
         justifyContent: 'center',
@@ -432,9 +745,9 @@ const estilos = StyleSheet.create({
     },
 
     // ============================================================
-    // IDIOMA SELECTOR
+    // AYUDA (reemplaza idioma)
     // ============================================================
-    idiomaSelector: {
+    ayudaSelector: {
         position: 'absolute',
         right: 20,
         zIndex: 10,
@@ -453,88 +766,201 @@ const estilos = StyleSheet.create({
         shadowRadius: 4,
         elevation: 2,
     },
-    idiomaSelectorTexto: {
+    ayudaSelectorTexto: {
         color: Colores.textoOscuro,
         fontSize: 12,
         fontWeight: '600',
     },
 
     // ============================================================
-    // LOGO
+    // HEADER FRANQUICIA
     // ============================================================
-    logo: {
+    headerFranquicia: {
+        alignItems: 'center',
+        width: '100%',
+    },
+    logoSelloWrap: {
+        position: 'relative',
         alignItems: 'center',
         justifyContent: 'center',
-        width: '100%',
+    },
+    logoSelloBorde: {
+        padding: 4,
+        borderRadius: 999,
+        shadowColor: Colores.secundario,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 14,
+        elevation: 8,
+    },
+    logoSelloInterior: {
+        backgroundColor: Colores.fondoBlanco,
+        borderRadius: 999,
+        padding: 8,
     },
     logoImage: {
         backgroundColor: 'transparent',
         borderRadius: 999,
     },
+    badgeDesde: {
+        position: 'absolute',
+        bottom: -4,
+        right: -8,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 999,
+        borderWidth: 2,
+        borderColor: Colores.fondoBlanco,
+        shadowColor: Colores.textoOscuro,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.15,
+        shadowRadius: 4,
+        elevation: 3,
+    },
+    badgeDesdeTexto: {
+        color: Colores.textoClaro,
+        fontSize: 9,
+        fontWeight: '700',
+        letterSpacing: 0.5,
+        fontFamily: FUENTES.regular,
+    },
+    tagline: {
+        fontFamily: FUENTES.display,
+        fontWeight: '400',
+        color: Colores.textoOscuro,
+        marginTop: 16,
+        fontStyle: 'italic',
+        textAlign: 'center',
+        letterSpacing: 0.3,
+    },
+    ubicacionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        marginTop: 6,
+    },
+    ubicacionTexto: {
+        fontFamily: FUENTES.regular,
+        color: Colores.textoGris,
+        letterSpacing: 0.2,
+    },
+
+    // 🆕 ESTADO DE APERTURA
+    estadoBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
+        borderWidth: 1,
+        marginTop: 10,
+    },
+    estadoDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    estadoTexto: {
+        fontFamily: FUENTES.regular,
+        fontSize: 11,
+        fontWeight: '600',
+        letterSpacing: 0.2,
+    },
+    modalEstadoWrap: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        borderRadius: 10,
+        marginTop: 10,
+        width: '100%',
+    },
+    modalEstadoTexto: {
+        fontFamily: FUENTES.regular,
+        fontSize: 11,
+        flex: 1,
+        lineHeight: 15,
+    },
 
     // ============================================================
-    // FEATURES
+    // PILARES (grid 2 columnas)
     // ============================================================
-    features: {
+    pilaresGrid: {
         width: '100%',
-        gap: 8,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        gap: 10,
     },
-    featureItem: {
+    pilarCard: {
+        flexBasis: '48%',
+        flexGrow: 0,
+        flexShrink: 0,
         borderRadius: Sizes.radius.md,
         borderWidth: 1,
-        position: 'relative',
-        overflow: 'hidden',
-        paddingHorizontal: 12,
-        backgroundColor: Colores.fondoBlanco,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
         shadowColor: Colores.textoOscuro + '06',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 1,
         shadowRadius: 6,
         elevation: 2,
+        position: 'relative',
     },
-    featureHeader: {
-        flexDirection: 'row',
+    pilarIconWrap: {
+        width: 38,
+        height: 38,
+        borderRadius: 10,
         alignItems: 'center',
-        gap: 10,
-    },
-    featureIconWrapper: {
-        width: 36,
-        height: 36,
-        borderRadius: Sizes.radius.sm,
         justifyContent: 'center',
-        alignItems: 'center',
         flexShrink: 0,
     },
-    featureTexto: {
+    pilarTextoWrap: {
+        flex: 1,
+        minWidth: 0,
+    },
+    pilarTitulo: {
         fontFamily: FUENTES.display,
         fontWeight: '400',
-        flex: 1,
-        color: Colores.textoOscuro,
         letterSpacing: 0.2,
     },
-    featureDescContainer: {
-        marginTop: 8,
-        paddingTop: 8,
-        borderTopWidth: 1,
-        borderTopColor: Colores.fondoClaro,
-    },
-    featureDesc: {
+    pilarDesc: {
         fontFamily: FUENTES.regular,
-        color: Colores.textoOscuro,
-        lineHeight: 18,
+        marginTop: 1,
         opacity: 0.85,
     },
-    featureDescBoton: {
-        alignSelf: 'flex-end',
-        marginTop: 8,
-        marginBottom: 2,
-        borderRadius: Sizes.radius.full,
+    pilarBadge: {
+        position: 'absolute',
+        top: 6,
+        right: 6,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 999,
     },
-    featureDescBotonTexto: {
-        fontFamily: FUENTES.display,
-        fontWeight: '400',
+    pilarBadgeTexto: {
         color: Colores.textoClaro,
-        letterSpacing: 0.3,
+        fontSize: 8,
+        fontWeight: '700',
+        fontFamily: FUENTES.regular,
+    },
+
+    // ============================================================
+    // LÍNEA DECORATIVA
+    // ============================================================
+    lineaDecorativa: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        width: '100%',
+        gap: 10,
+        marginVertical: 8,
+    },
+    lineaSegmento: {
+        flex: 1,
+        height: 1,
+        backgroundColor: Colores.textoGris + '20',
     },
 
     // ============================================================
@@ -542,43 +968,56 @@ const estilos = StyleSheet.create({
     // ============================================================
     botones: {
         width: '100%',
-        gap: 8,
     },
     botonIngresar: {
-        minHeight: 48,
+        minHeight: 56,
         overflow: 'hidden',
         borderRadius: Sizes.radius.md,
         shadowColor: Colores.secundario,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.35,
+        shadowRadius: 14,
         elevation: 8,
     },
     botonGradient: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
+        justifyContent: 'space-between',
+        gap: 10,
         width: '100%',
-        paddingHorizontal: 20,
-        minHeight: 48,
+        paddingHorizontal: 16,
+        minHeight: 56,
+    },
+    botonIconWrap: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
+    botonTextoWrap: {
+        flex: 1,
     },
     botonIngresarTexto: {
         fontFamily: FUENTES.display,
         fontWeight: '400',
         color: Colores.textoClaro,
         letterSpacing: 0.5,
-        flexShrink: 1,
-        textAlign: 'center',
+    },
+    botonSubtexto: {
+        fontFamily: FUENTES.regular,
+        marginTop: 1,
+        letterSpacing: 0.2,
     },
     botonRegistro: {
         flexDirection: 'row',
-        minHeight: 48,
+        minHeight: 56,
         backgroundColor: Colores.fondoBlanco,
         borderRadius: Sizes.radius.md,
         alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
+        gap: 10,
         borderWidth: 1.5,
         borderColor: Colores.primario,
         shadowColor: Colores.textoOscuro + '06',
@@ -587,23 +1026,74 @@ const estilos = StyleSheet.create({
         shadowRadius: 4,
         elevation: 2,
     },
+    botonIconWrapSecundario: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
     botonRegistroTexto: {
         fontFamily: FUENTES.display,
         fontWeight: '400',
         color: Colores.primario,
         letterSpacing: 0.5,
-        flexShrink: 1,
-        textAlign: 'center',
     },
-    botonInvitado: {
-        alignItems: 'center',
-        paddingVertical: 8,
+    badgeNuevo: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 999,
     },
-    botonInvitadoTexto: {
+    badgeNuevoTexto: {
+        color: Colores.textoClaro,
+        fontSize: 8,
+        fontWeight: '700',
         fontFamily: FUENTES.regular,
-        color: Colores.textoGris,
-        textDecorationLine: 'underline',
+        letterSpacing: 0.3,
+    },
+    botonMenu: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: 'transparent',
+    },
+    botonMenuTexto: {
+        fontFamily: FUENTES.display,
         fontWeight: '400',
+        color: Colores.textoGris,
+        letterSpacing: 0.3,
+    },
+
+    // ============================================================
+    // BADGES DE CONFIANZA
+    // ============================================================
+    badgesConfianza: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
+        flexWrap: 'wrap',
+        width: '100%',
+        marginBottom: 16,
+    },
+    badgeConfianza: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: Colores.fondoBlanco,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: Colores.fondoClaro,
+    },
+    badgeConfianzaTexto: {
+        fontFamily: FUENTES.regular,
+        fontSize: 10,
+        color: Colores.textoGris,
+        fontWeight: '500',
     },
 
     // ============================================================
@@ -633,22 +1123,18 @@ const estilos = StyleSheet.create({
         textAlign: 'center',
         marginTop: 3,
     },
-
-    // ============================================================
-    // AGENCIA
-    // ============================================================
     agenciaContainer: {
-        marginTop: 10,
+        marginTop: 12,
         alignItems: 'center',
         width: '100%',
     },
     agenciaContent: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: 8,
         backgroundColor: Colores.fondoBlanco,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
         borderRadius: Sizes.radius.full,
         borderWidth: 1,
         borderColor: Colores.fondoClaro,
@@ -661,7 +1147,122 @@ const estilos = StyleSheet.create({
     agenciaTexto: {
         fontFamily: FUENTES.regular,
         color: Colores.textoGris,
-        fontWeight: '500',
+        fontWeight: '600',
+        letterSpacing: 0.3,
+    },
+    agenciaSubtexto: {
+        fontFamily: FUENTES.regular,
+        color: Colores.textoGris + '80',
+        marginTop: 1,
+        letterSpacing: 0.2,
+    },
+
+    // ============================================================
+    // MODAL DE AYUDA
+    // ============================================================
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.55)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    modalContent: {
+        width: '100%',
+        maxWidth: 380,
+        backgroundColor: Colores.fondoBlanco,
+        borderRadius: 24,
+        padding: 20,
+        shadowColor: Colores.textoOscuro,
+        shadowOffset: { width: 0, height: 20 },
+        shadowOpacity: 0.3,
+        shadowRadius: 40,
+        elevation: 20,
+    },
+    modalHeader: {
+        alignItems: 'center',
+        marginBottom: 20,
+    },
+    modalIconWrap: {
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: Colores.secundario + '12',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
+    modalTitulo: {
+        fontFamily: FUENTES.display,
+        fontSize: 18,
+        color: Colores.textoOscuro,
+        textAlign: 'center',
+        marginBottom: 4,
+        letterSpacing: 0.3,
+    },
+    modalSubtitulo: {
+        fontFamily: FUENTES.regular,
+        fontSize: 12,
+        color: Colores.textoGris,
+        textAlign: 'center',
+        lineHeight: 18,
+    },
+    modalOpcion: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 12,
+        paddingHorizontal: 12,
+        borderRadius: 14,
+        backgroundColor: Colores.fondoClaro + '80',
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: Colores.fondoClaro,
+    },
+    modalOpcionIcon: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
+    modalOpcionTexto: {
+        flex: 1,
+        minWidth: 0,
+    },
+    modalOpcionTitulo: {
+        fontFamily: FUENTES.display,
+        fontSize: 13,
+        color: Colores.textoOscuro,
+        letterSpacing: 0.2,
+    },
+    modalOpcionDesc: {
+        fontFamily: FUENTES.regular,
+        fontSize: 11,
+        color: Colores.textoGris,
+        marginTop: 1,
+    },
+    modalNota: {
+        fontFamily: FUENTES.regular,
+        fontSize: 10,
+        color: Colores.textoGris,
+        textAlign: 'center',
+        marginTop: 8,
+        marginBottom: 14,
+        fontStyle: 'italic',
+        lineHeight: 14,
+    },
+    modalCerrar: {
+        paddingVertical: 12,
+        borderRadius: 12,
+        backgroundColor: Colores.fondoClaro,
+        alignItems: 'center',
+    },
+    modalCerrarTexto: {
+        fontFamily: FUENTES.display,
+        fontSize: 13,
+        color: Colores.textoGris,
         letterSpacing: 0.3,
     },
 });

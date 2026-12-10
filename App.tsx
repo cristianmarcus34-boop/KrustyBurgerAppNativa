@@ -338,6 +338,7 @@ function AppInterna() {
 
   const yaOcultoSplashNativo = useRef(false);
   const yaReseteoPorLogout = useRef(false);
+  const sesionPreviaRef = useRef<boolean>(false);
 
   // ============================================================
   // 🎨 TEMAS DE NAVEGACIÓN Y PAPER
@@ -607,20 +608,38 @@ function AppInterna() {
   }, [sesion, perfil?.id]);
 
   // ============================================================
-  // 🔄 REDIRECCIÓN AUTOMÁTICA AL CERRAR SESIÓN (→ Login)
+  // 🔄 REDIRECCIÓN AUTOMÁTICA AL CERRAR SESIÓN (solo en logout real)
   // ============================================================
   useEffect(() => {
-    if (!sesion && !cargando && navigationRef.current && splashTerminado) {
-      if (!yaReseteoPorLogout.current) {
-        yaReseteoPorLogout.current = true;
-        console.log('🔄 [App] Reset por logout → Login');
-        navigationRef.current.reset({
-          index: 0,
-          routes: [{ name: 'Login' }],
-        });
-      }
+    const teniaSesion = sesionPreviaRef.current;
+    const tieneSesionAhora = !!sesion;
+
+    sesionPreviaRef.current = tieneSesionAhora;
+
+    // Solo resetear si:
+    //   1. Antes tenía sesión
+    //   2. Ahora no tiene sesión
+    //   3. El splash terminó
+    //   4. Hay navigationRef
+    //   5. No se reseteó ya
+    if (
+      teniaSesion &&
+      !tieneSesionAhora &&
+      !cargando &&
+      splashTerminado &&
+      navigationRef.current &&
+      !yaReseteoPorLogout.current
+    ) {
+      yaReseteoPorLogout.current = true;
+      console.log('🔄 [App] Logout detectado → reset a Bienvenida');
+      navigationRef.current.reset({
+        index: 0,
+        routes: [{ name: 'Bienvenida' }],
+      });
     }
-    if (sesion) {
+
+    // Resetear el flag cuando vuelve a haber sesión
+    if (tieneSesionAhora) {
       yaReseteoPorLogout.current = false;
     }
   }, [sesion, cargando, splashTerminado]);
@@ -671,7 +690,6 @@ function AppInterna() {
         if (url.includes('nueva-contrasena')) {
           console.log('🔑 [DeepLink] URL de recuperación recibida:', url);
 
-          // ✅ Extraer el code de la query string
           const parsed = Linking.parse(url);
           const code = parsed.queryParams?.code;
 

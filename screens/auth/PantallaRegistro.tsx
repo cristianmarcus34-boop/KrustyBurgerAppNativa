@@ -1,4 +1,4 @@
-﻿// screens/auth/PantallaRegistro.tsx - V3 (redirige a Bienvenida post-registro para onboarding)
+﻿// screens/auth/PantallaRegistro.tsx - V4.1 (header fijo oscuro + form con useColores)
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -19,7 +19,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
-import { DISENO, useResponsive } from '../../lib/colores';
+import { useResponsive } from '../../lib/colores';
+import { useColores } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import { useToast, Toast } from '../../components/Toast';
 import { supabase } from '../../lib/supabase';
@@ -29,9 +30,15 @@ type TextInputInstance = React.ElementRef<typeof TextInput>;
 type ScrollViewInstance = React.ElementRef<typeof ScrollView>;
 
 const logoImage = require('../../assets/logo-krusty.png');
-const COLOR_TEXTO_SECUNDARIO = '#5F6368';
-const COLOR_TEXTO_DETALLE = '#687078';
-const COLOR_PUNTOS = '#705300';
+
+// 🎨 COLORES FIJOS PARA ZONA CLARA (header + banner)
+// El fondo cálido es claro siempre → el texto debe ser oscuro fijo.
+const TEXTO_HEADER = '#1A1A1A';
+const TEXTO_HEADER_SECUNDARIO = '#5F6368';
+const TEXTO_PUNTOS = '#705300';
+const BANNER_PUNTOS_BG = '#FFF8DB';
+const BANNER_PUNTOS_BORDER = '#F0D675';
+const BANNER_PUNTOS_ICONO_BG = '#FCEAA5';
 
 type CampoRegistro = 'nombre' | 'correo' | 'telefono' | 'contrasena' | 'terminos';
 type ErroresRegistro = Partial<Record<CampoRegistro, string>>;
@@ -133,6 +140,8 @@ interface TamanosRegistro {
   cardPadding: number;
   logoSize: number;
   logoMarginBottom: number;
+  taglineSize: number;
+  ubicacionSize: number;
   tituloSize: number;
   subtituloSize: number;
   inputHeight: number;
@@ -167,7 +176,6 @@ const calcularTamanosRegistro = (
   isSmallPhone: boolean,
 ): TamanosRegistro => {
   const isCompactHeight = height < 820;
-  const isVeryCompactHeight = height < 700;
 
   const paddingHorizontal = isDesktop ? 40 : isTablet ? 32 : isSmallPhone ? 16 : 20;
   const maxContentWidth = isDesktop
@@ -184,25 +192,19 @@ const calcularTamanosRegistro = (
         : isSmallPhone
           ? 16
           : 20;
-  const logoBase = isCompactHeight ? 0.35 : 0.42;
+
   const anchoUtil = Math.min(width - paddingHorizontal * 2, maxContentWidth);
-  const logoSize = isDesktop
-    ? 150
-    : isTablet
-      ? 140
-      : isSmallPhone
-        ? Math.min(anchoUtil * logoBase, 100)
-        : Math.min(anchoUtil * logoBase, 125);
-  const logoMarginBottom = isCompactHeight ? 6 : 12;
+  // Sello más chico (igual que Login) para que el header no empuje tanto
+  const logoBase = anchoUtil * 0.32;
+  const logoSize = isDesktop ? 110 : isTablet ? 100 : isSmallPhone ? Math.min(logoBase, 72) : Math.min(logoBase, 90);
+  const logoMarginBottom = isCompactHeight ? 6 : 10;
+
+  const taglineSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 11 : 12;
+  const ubicacionSize = isDesktop ? 12 : isTablet ? 11.5 : isSmallPhone ? 10 : 10.5;
+
   const tituloSize = isDesktop ? 30 : isTablet ? 28 : isSmallPhone ? 22 : 26;
   const subtituloSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12 : 13.5;
-  const inputHeight = isDesktop
-    ? 58
-    : isTablet
-      ? 56
-      : isCompactHeight || isSmallPhone
-        ? 50
-        : 54;
+  const inputHeight = isDesktop ? 58 : isTablet ? 56 : isCompactHeight || isSmallPhone ? 50 : 54;
   const inputPaddingH = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 12 : 14;
   const inputRadius = isDesktop ? 16 : isSmallPhone ? 12 : 14;
   const inputSize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 13.5 : 14.5;
@@ -226,35 +228,12 @@ const calcularTamanosRegistro = (
   const checkboxSize = isDesktop ? 24 : isSmallPhone ? 20 : 22;
 
   return {
-    paddingHorizontal,
-    maxContentWidth,
-    cardPadding,
-    logoSize,
-    logoMarginBottom,
-    tituloSize,
-    subtituloSize,
-    inputHeight,
-    inputPaddingH,
-    inputRadius,
-    inputSize,
-    iconSize,
-    eyeButtonSize,
-    labelSize,
-    errorSize,
-    hintSize,
-    bannerTextSize,
-    bannerDescSize,
-    legalSize,
-    enlaceSize,
-    buttonTextSize,
-    buttonPaddingV,
-    buttonRadius,
-    fieldSpacing,
-    labelMarginBottom,
-    bannerPadding,
-    bannerIconSize,
-    bannerIconContainerSize,
-    checkboxSize,
+    paddingHorizontal, maxContentWidth, cardPadding, logoSize, logoMarginBottom,
+    taglineSize, ubicacionSize, tituloSize, subtituloSize, inputHeight, inputPaddingH,
+    inputRadius, inputSize, iconSize, eyeButtonSize, labelSize, errorSize, hintSize,
+    bannerTextSize, bannerDescSize, legalSize, enlaceSize, buttonTextSize,
+    buttonPaddingV, buttonRadius, fieldSpacing, labelMarginBottom, bannerPadding,
+    bannerIconSize, bannerIconContainerSize, checkboxSize,
   };
 };
 
@@ -278,6 +257,9 @@ export default function PantallaRegistro(props: any) {
   const insets = useSafeAreaInsets();
   const responsive = useResponsive();
   const toast = useToast();
+
+  // 🎨 Colores del tema activo (SOLO para el formulario y botones)
+  const C = useColores();
 
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
@@ -373,10 +355,7 @@ export default function PantallaRegistro(props: any) {
 
       setErroresCampos(errores);
       const camposEnOrden: Array<Exclude<CampoRegistro, 'terminos'>> = [
-        'nombre',
-        'correo',
-        'telefono',
-        'contrasena',
+        'nombre', 'correo', 'telefono', 'contrasena',
       ];
       const primerCampoConError = camposEnOrden.find((campo) => errores[campo]);
       if (primerCampoConError) {
@@ -447,7 +426,6 @@ export default function PantallaRegistro(props: any) {
       }
 
       // ✅ Registro exitoso con sesión activa → redirigir a Bienvenida
-      // para que se dispare el onboarding (teléfono ya cargado, cumpleaños pendiente).
       toast.exito('¡Cuenta creada con éxito! 🎉');
       setTimeout(() => {
         try {
@@ -467,16 +445,8 @@ export default function PantallaRegistro(props: any) {
       enviandoRef.current = false;
     }
   }, [
-    cargando,
-    nombre,
-    correo,
-    telefono,
-    contrasena,
-    terminosAceptados,
-    toast,
-    registrarCliente,
-    verificarEmailExistente,
-    props.navigation,
+    cargando, nombre, correo, telefono, contrasena, terminosAceptados,
+    toast, registrarCliente, verificarEmailExistente, props.navigation,
   ]);
 
   const reenviarCorreoConfirmacion = async () => {
@@ -536,10 +506,10 @@ export default function PantallaRegistro(props: any) {
             bounces={false}
           >
             <View style={[estilos.contenidoCentral, { maxWidth: tamanos.maxContentWidth }]}>
-              {/* ============ LOGO + TÍTULOS ============ */}
+              {/* ============ HEADER FRANQUICIA (colores fijos oscuros) ============ */}
               <Animated.View
                 style={[
-                  estilos.logoContainer,
+                  estilos.headerFranquicia,
                   {
                     opacity: fadeAnim,
                     transform: [{ scale: scaleAnim }],
@@ -547,19 +517,49 @@ export default function PantallaRegistro(props: any) {
                   },
                 ]}
               >
-                <View style={estilos.logoWrapper}>
-                  <Image
-                    source={logoImage}
-                    style={[
-                      estilos.logoImage,
-                      { width: tamanos.logoSize, height: tamanos.logoSize },
-                    ]}
-                    resizeMode="contain"
-                  />
+                {/* Sello con logo + badge "Desde 2024" */}
+                <View style={estilos.logoSelloWrap}>
+                  <LinearGradient
+                    colors={['#E53935', '#C62828']}
+                    style={estilos.logoSelloBorde}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <View style={estilos.logoSelloInterior}>
+                      <Image
+                        source={logoImage}
+                        style={{ width: tamanos.logoSize, height: tamanos.logoSize, borderRadius: 999 }}
+                        resizeMode="contain"
+                      />
+                    </View>
+                  </LinearGradient>
+                  <View style={estilos.badgeDesde}>
+                    <Text style={estilos.badgeDesdeTexto}>Desde 2024</Text>
+                  </View>
                 </View>
 
+                {/* Tagline */}
                 <Text
-                  style={[estilos.titulo, { fontSize: tamanos.tituloSize }]}
+                  style={[estilos.tagline, { fontSize: tamanos.taglineSize, color: TEXTO_HEADER }]}
+                  allowFontScaling={false}
+                >
+                  Carne de verdad, sabor honesto
+                </Text>
+
+                {/* Ubicación */}
+                <View style={estilos.ubicacionRow}>
+                  <Ionicons name="location" size={tamanos.ubicacionSize} color={TEXTO_HEADER_SECUNDARIO} />
+                  <Text
+                    style={[estilos.ubicacionTexto, { fontSize: tamanos.ubicacionSize, color: TEXTO_HEADER_SECUNDARIO }]}
+                    allowFontScaling={false}
+                  >
+                    San Francisco Solano, Quilmes
+                  </Text>
+                </View>
+
+                {/* Título de la pantalla */}
+                <Text
+                  style={[estilos.titulo, { fontSize: tamanos.tituloSize, color: TEXTO_HEADER, marginTop: 14 }]}
                   accessibilityRole="header"
                   allowFontScaling={false}
                   numberOfLines={2}
@@ -567,32 +567,40 @@ export default function PantallaRegistro(props: any) {
                   {correoPendienteConfirmacion ? 'Revisá tu correo' : 'Creá tu cuenta'}
                 </Text>
                 {!isCompactHeight && !correoPendienteConfirmacion && (
-                  <Text style={[estilos.subtitulo, { fontSize: tamanos.subtituloSize }]} allowFontScaling={false}>
+                  <Text
+                    style={[estilos.subtitulo, { fontSize: tamanos.subtituloSize, color: TEXTO_HEADER_SECUNDARIO }]}
+                    allowFontScaling={false}
+                  >
                     Sumate a Krusty Burger y empezá a disfrutar.
                   </Text>
                 )}
               </Animated.View>
 
               {correoPendienteConfirmacion ? (
-                /* ============ CONFIRMACIÓN DE CORREO ============ */
-                <View style={[estilos.confirmacionCard, { padding: tamanos.cardPadding }]}>
-                  <View style={estilos.confirmacionIcono}>
-                    <Ionicons name="mail-open-outline" size={30} color={DISENO.colors.accent} />
+                /* ============ CONFIRMACIÓN DE CORREO (card: useColores) ============ */
+                <View
+                  style={[
+                    estilos.confirmacionCard,
+                    { padding: tamanos.cardPadding, backgroundColor: C.surface, borderColor: C.border },
+                  ]}
+                >
+                  <View style={[estilos.confirmacionIcono, { backgroundColor: C.accent + '10' }]}>
+                    <Ionicons name="mail-open-outline" size={30} color={C.accent} />
                   </View>
                   <Text
-                    style={[estilos.confirmacionTitulo, { fontSize: tamanos.tituloSize - 4 }]}
+                    style={[estilos.confirmacionTitulo, { fontSize: tamanos.tituloSize - 4, color: C.text }]}
                     allowFontScaling={false}
                   >
                     Un último paso
                   </Text>
                   <Text
-                    style={[estilos.confirmacionTexto, { fontSize: tamanos.legalSize }]}
+                    style={[estilos.confirmacionTexto, { fontSize: tamanos.legalSize, color: C.textSecondary }]}
                     allowFontScaling={false}
                   >
                     Enviamos un enlace de confirmación a:
                   </Text>
                   <Text
-                    style={[estilos.confirmacionCorreo, { fontSize: tamanos.legalSize + 2 }]}
+                    style={[estilos.confirmacionCorreo, { fontSize: tamanos.legalSize + 2, color: C.accentSecondary }]}
                     selectable
                     allowFontScaling={false}
                     numberOfLines={2}
@@ -600,7 +608,7 @@ export default function PantallaRegistro(props: any) {
                     {correoPendienteConfirmacion}
                   </Text>
                   <Text
-                    style={[estilos.confirmacionTexto, { fontSize: tamanos.legalSize }]}
+                    style={[estilos.confirmacionTexto, { fontSize: tamanos.legalSize, color: C.textSecondary }]}
                     allowFontScaling={false}
                   >
                     Abrí el correo para confirmar tu dirección. Si no lo encontrás, revisá Spam o Correo no deseado.
@@ -609,6 +617,7 @@ export default function PantallaRegistro(props: any) {
                   <TouchableOpacity
                     style={[
                       estilos.confirmacionReenviar,
+                      { backgroundColor: C.surfaceHover, borderColor: C.border },
                       (esperaReenvio > 0 || reenviandoConfirmacion) && estilos.confirmacionReenviarDeshabilitado,
                     ]}
                     onPress={reenviarCorreoConfirmacion}
@@ -621,12 +630,12 @@ export default function PantallaRegistro(props: any) {
                     }}
                   >
                     {reenviandoConfirmacion ? (
-                      <ActivityIndicator color={DISENO.colors.accent} size="small" />
+                      <ActivityIndicator color={C.accent} size="small" />
                     ) : (
                       <>
-                        <Ionicons name="refresh-outline" size={18} color={DISENO.colors.accent} />
+                        <Ionicons name="refresh-outline" size={18} color={C.accent} />
                         <Text
-                          style={[estilos.confirmacionReenviarTexto, { fontSize: tamanos.legalSize }]}
+                          style={[estilos.confirmacionReenviarTexto, { fontSize: tamanos.legalSize, color: C.accent }]}
                           allowFontScaling={false}
                         >
                           {esperaReenvio > 0 ? `Podés reenviar en ${esperaReenvio}s` : 'Reenviar correo'}
@@ -642,7 +651,7 @@ export default function PantallaRegistro(props: any) {
                     accessibilityRole="button"
                   >
                     <Text
-                      style={[estilos.confirmacionVolverTexto, { fontSize: tamanos.enlaceSize }]}
+                      style={[estilos.confirmacionVolverTexto, { fontSize: tamanos.enlaceSize, color: C.textSecondary }]}
                       allowFontScaling={false}
                     >
                       Volver al inicio de sesión
@@ -651,13 +660,15 @@ export default function PantallaRegistro(props: any) {
                 </View>
               ) : (
                 <>
-                  {/* ============ BANNER PUNTOS ============ */}
+                  {/* ============ BANNER PUNTOS (colores fijos claros) ============ */}
                   <View
                     style={[
                       estilos.bannerPuntosContainer,
                       {
                         padding: tamanos.bannerPadding,
                         marginBottom: isCompactHeight ? 6 : 12,
+                        backgroundColor: BANNER_PUNTOS_BG,
+                        borderColor: BANNER_PUNTOS_BORDER,
                       },
                     ]}
                     accessibilityLabel="Beneficio de bienvenida: 500 puntos"
@@ -669,14 +680,15 @@ export default function PantallaRegistro(props: any) {
                           width: tamanos.bannerIconContainerSize,
                           height: tamanos.bannerIconContainerSize,
                           borderRadius: tamanos.bannerIconContainerSize / 2,
+                          backgroundColor: BANNER_PUNTOS_ICONO_BG,
                         },
                       ]}
                     >
-                      <Ionicons name="gift-outline" size={tamanos.bannerIconSize} color={COLOR_PUNTOS} />
+                      <Ionicons name="gift-outline" size={tamanos.bannerIconSize} color={TEXTO_PUNTOS} />
                     </View>
                     <View style={estilos.bannerPuntosTextos}>
                       <Text
-                        style={[estilos.bannerPuntosTitulo, { fontSize: tamanos.bannerTextSize }]}
+                        style={[estilos.bannerPuntosTitulo, { fontSize: tamanos.bannerTextSize, color: TEXTO_PUNTOS }]}
                         allowFontScaling={false}
                         numberOfLines={1}
                       >
@@ -684,7 +696,7 @@ export default function PantallaRegistro(props: any) {
                       </Text>
                       {!isCompactHeight && (
                         <Text
-                          style={[estilos.bannerPuntosDesc, { fontSize: tamanos.bannerDescSize }]}
+                          style={[estilos.bannerPuntosDesc, { fontSize: tamanos.bannerDescSize, color: TEXTO_HEADER_SECUNDARIO }]}
                           allowFontScaling={false}
                           numberOfLines={1}
                         >
@@ -694,7 +706,7 @@ export default function PantallaRegistro(props: any) {
                     </View>
                   </View>
 
-                  {/* ============ FORMULARIO ============ */}
+                  {/* ============ FORMULARIO (card: useColores) ============ */}
                   <Animated.View
                     style={[
                       estilos.formulario,
@@ -703,18 +715,14 @@ export default function PantallaRegistro(props: any) {
                         transform: [{ translateY: slideUpAnim }],
                         padding: tamanos.cardPadding,
                         maxWidth: tamanos.maxContentWidth,
+                        backgroundColor: C.surface,
+                        borderColor: C.border,
                       },
                     ]}
                   >
                     {/* Nombre */}
                     <Text
-                      style={[
-                        estilos.label,
-                        {
-                          fontSize: tamanos.labelSize,
-                          marginBottom: tamanos.labelMarginBottom,
-                        },
-                      ]}
+                      style={[estilos.label, { fontSize: tamanos.labelSize, marginBottom: tamanos.labelMarginBottom, color: C.text }]}
                       allowFontScaling={false}
                     >
                       Nombre completo
@@ -726,32 +734,29 @@ export default function PantallaRegistro(props: any) {
                           height: tamanos.inputHeight,
                           paddingHorizontal: tamanos.inputPaddingH,
                           borderRadius: tamanos.inputRadius,
+                          backgroundColor: C.surfaceHover,
+                          borderColor: C.border,
                         },
-                        erroresCampos.nombre && estilos.inputError,
+                        erroresCampos.nombre && { borderColor: C.danger, backgroundColor: C.danger + '10' },
                       ]}
                     >
-                      <Ionicons
-                        name="person-outline"
-                        size={tamanos.iconSize}
-                        color={COLOR_TEXTO_DETALLE}
-                        style={estilos.inputIcon}
-                      />
+                      <Ionicons name="person-outline" size={tamanos.iconSize} color={C.textSecondary} style={estilos.inputIcon} />
                       <TextInput
                         ref={nombreInputRef}
-                        style={[estilos.input, { fontSize: tamanos.inputSize }]}
+                        style={[estilos.input, { fontSize: tamanos.inputSize, color: C.text }]}
                         value={nombre}
                         onChangeText={(valor) => {
                           setNombre(valor);
                           setErroresCampos((prev) => ({ ...prev, nombre: undefined }));
                         }}
                         placeholder="Tu nombre completo"
-                        placeholderTextColor={COLOR_TEXTO_DETALLE}
+                        placeholderTextColor={C.textTertiary}
                         autoCapitalize="words"
                         autoCorrect={false}
                         autoComplete="name"
                         importantForAutofill="yes"
                         accessibilityLabel="Nombre completo"
-                        selectionColor={DISENO.colors.accent}
+                        selectionColor={C.accent}
                         editable={!cargando}
                         returnKeyType="next"
                         allowFontScaling={false}
@@ -766,7 +771,7 @@ export default function PantallaRegistro(props: any) {
                     </View>
                     {erroresCampos.nombre && (
                       <Text
-                        style={[estilos.errorCampo, { fontSize: tamanos.errorSize }]}
+                        style={[estilos.errorCampo, { fontSize: tamanos.errorSize, color: C.danger }]}
                         accessibilityLiveRegion="polite"
                         allowFontScaling={false}
                       >
@@ -776,14 +781,7 @@ export default function PantallaRegistro(props: any) {
 
                     {/* Correo */}
                     <Text
-                      style={[
-                        estilos.label,
-                        {
-                          fontSize: tamanos.labelSize,
-                          marginTop: tamanos.fieldSpacing,
-                          marginBottom: tamanos.labelMarginBottom,
-                        },
-                      ]}
+                      style={[estilos.label, { fontSize: tamanos.labelSize, marginTop: tamanos.fieldSpacing, marginBottom: tamanos.labelMarginBottom, color: C.text }]}
                       allowFontScaling={false}
                     >
                       Correo electrónico
@@ -795,33 +793,35 @@ export default function PantallaRegistro(props: any) {
                           height: tamanos.inputHeight,
                           paddingHorizontal: tamanos.inputPaddingH,
                           borderRadius: tamanos.inputRadius,
+                          backgroundColor: C.surfaceHover,
+                          borderColor: C.border,
                         },
-                        erroresCampos.correo && estilos.inputError,
+                        erroresCampos.correo && { borderColor: C.danger, backgroundColor: C.danger + '10' },
                       ]}
                     >
                       <Ionicons
                         name="mail-outline"
                         size={tamanos.iconSize}
-                        color={erroresCampos.correo ? DISENO.colors.danger : COLOR_TEXTO_DETALLE}
+                        color={erroresCampos.correo ? C.danger : C.textSecondary}
                         style={estilos.inputIcon}
                       />
                       <TextInput
                         ref={correoInputRef}
-                        style={[estilos.input, { fontSize: tamanos.inputSize }]}
+                        style={[estilos.input, { fontSize: tamanos.inputSize, color: C.text }]}
                         value={correo}
                         onChangeText={(valor) => {
                           setCorreo(valor);
                           setErroresCampos((prev) => ({ ...prev, correo: undefined }));
                         }}
                         placeholder="tu@email.com"
-                        placeholderTextColor={COLOR_TEXTO_DETALLE}
+                        placeholderTextColor={C.textTertiary}
                         keyboardType="email-address"
                         autoCapitalize="none"
                         autoCorrect={false}
                         autoComplete="email"
                         importantForAutofill="yes"
                         accessibilityLabel="Correo electrónico"
-                        selectionColor={DISENO.colors.accent}
+                        selectionColor={C.accent}
                         editable={!cargando}
                         returnKeyType="next"
                         allowFontScaling={false}
@@ -834,18 +834,14 @@ export default function PantallaRegistro(props: any) {
                         onSubmitEditing={() => telefonoInputRef.current?.focus()}
                       />
                       {erroresCampos.correo && (
-                        <Ionicons name="alert-circle" size={tamanos.iconSize} color={DISENO.colors.danger} />
+                        <Ionicons name="alert-circle" size={tamanos.iconSize} color={C.danger} />
                       )}
                     </View>
                     {erroresCampos.correo && (
                       <View style={estilos.errorCorreoContainer}>
-                        <Ionicons
-                          name="alert-circle-outline"
-                          size={tamanos.errorSize + 2}
-                          color={DISENO.colors.danger}
-                        />
+                        <Ionicons name="alert-circle-outline" size={tamanos.errorSize + 2} color={C.danger} />
                         <Text
-                          style={[estilos.errorCorreoTexto, { fontSize: tamanos.errorSize }]}
+                          style={[estilos.errorCorreoTexto, { fontSize: tamanos.errorSize, color: C.danger }]}
                           accessibilityLiveRegion="polite"
                           allowFontScaling={false}
                         >
@@ -856,14 +852,7 @@ export default function PantallaRegistro(props: any) {
 
                     {/* Teléfono */}
                     <Text
-                      style={[
-                        estilos.label,
-                        {
-                          fontSize: tamanos.labelSize,
-                          marginTop: tamanos.fieldSpacing,
-                          marginBottom: tamanos.labelMarginBottom,
-                        },
-                      ]}
+                      style={[estilos.label, { fontSize: tamanos.labelSize, marginTop: tamanos.fieldSpacing, marginBottom: tamanos.labelMarginBottom, color: C.text }]}
                       allowFontScaling={false}
                     >
                       Teléfono con código de área (obligatorio)
@@ -875,32 +864,29 @@ export default function PantallaRegistro(props: any) {
                           height: tamanos.inputHeight,
                           paddingHorizontal: tamanos.inputPaddingH,
                           borderRadius: tamanos.inputRadius,
+                          backgroundColor: C.surfaceHover,
+                          borderColor: C.border,
                         },
-                        erroresCampos.telefono && estilos.inputError,
+                        erroresCampos.telefono && { borderColor: C.danger, backgroundColor: C.danger + '10' },
                       ]}
                     >
-                      <Ionicons
-                        name="call-outline"
-                        size={tamanos.iconSize}
-                        color={COLOR_TEXTO_DETALLE}
-                        style={estilos.inputIcon}
-                      />
+                      <Ionicons name="call-outline" size={tamanos.iconSize} color={C.textSecondary} style={estilos.inputIcon} />
                       <TextInput
                         ref={telefonoInputRef}
-                        style={[estilos.input, { fontSize: tamanos.inputSize }]}
+                        style={[estilos.input, { fontSize: tamanos.inputSize, color: C.text }]}
                         value={telefono}
                         onChangeText={(valor) => {
                           setTelefono(valor);
                           setErroresCampos((prev) => ({ ...prev, telefono: undefined }));
                         }}
                         placeholder="Ej. 11 1234 5678"
-                        placeholderTextColor={COLOR_TEXTO_DETALLE}
+                        placeholderTextColor={C.textTertiary}
                         keyboardType="phone-pad"
                         autoComplete="tel"
                         importantForAutofill="yes"
                         accessibilityLabel="Teléfono obligatorio, incluí el código de área"
                         accessibilityHint="Ingresá código de área y número, por ejemplo 11 1234 5678."
-                        selectionColor={DISENO.colors.accent}
+                        selectionColor={C.accent}
                         editable={!cargando}
                         returnKeyType="next"
                         allowFontScaling={false}
@@ -915,7 +901,7 @@ export default function PantallaRegistro(props: any) {
                     </View>
                     {erroresCampos.telefono && (
                       <Text
-                        style={[estilos.errorCampo, { fontSize: tamanos.errorSize }]}
+                        style={[estilos.errorCampo, { fontSize: tamanos.errorSize, color: C.danger }]}
                         accessibilityLiveRegion="polite"
                         allowFontScaling={false}
                       >
@@ -925,14 +911,7 @@ export default function PantallaRegistro(props: any) {
 
                     {/* Contraseña */}
                     <Text
-                      style={[
-                        estilos.label,
-                        {
-                          fontSize: tamanos.labelSize,
-                          marginTop: tamanos.fieldSpacing,
-                          marginBottom: tamanos.labelMarginBottom,
-                        },
-                      ]}
+                      style={[estilos.label, { fontSize: tamanos.labelSize, marginTop: tamanos.fieldSpacing, marginBottom: tamanos.labelMarginBottom, color: C.text }]}
                       allowFontScaling={false}
                     >
                       Contraseña
@@ -944,31 +923,28 @@ export default function PantallaRegistro(props: any) {
                           height: tamanos.inputHeight,
                           paddingHorizontal: tamanos.inputPaddingH,
                           borderRadius: tamanos.inputRadius,
+                          backgroundColor: C.surfaceHover,
+                          borderColor: C.border,
                         },
-                        erroresCampos.contrasena && estilos.inputError,
+                        erroresCampos.contrasena && { borderColor: C.danger, backgroundColor: C.danger + '10' },
                       ]}
                     >
-                      <Ionicons
-                        name="lock-closed-outline"
-                        size={tamanos.iconSize}
-                        color={COLOR_TEXTO_DETALLE}
-                        style={estilos.inputIcon}
-                      />
+                      <Ionicons name="lock-closed-outline" size={tamanos.iconSize} color={C.textSecondary} style={estilos.inputIcon} />
                       <TextInput
                         ref={contrasenaInputRef}
-                        style={[estilos.input, { fontSize: tamanos.inputSize }]}
+                        style={[estilos.input, { fontSize: tamanos.inputSize, color: C.text }]}
                         value={contrasena}
                         onChangeText={(valor) => {
                           setContrasena(valor);
                           setErroresCampos((prev) => ({ ...prev, contrasena: undefined }));
                         }}
                         placeholder="Mín. 6 caracteres"
-                        placeholderTextColor={COLOR_TEXTO_DETALLE}
+                        placeholderTextColor={C.textTertiary}
                         secureTextEntry={!mostrarContrasena}
                         autoComplete="new-password"
                         importantForAutofill="yes"
                         accessibilityLabel="Contraseña"
-                        selectionColor={DISENO.colors.accent}
+                        selectionColor={C.accent}
                         editable={!cargando}
                         returnKeyType="done"
                         allowFontScaling={false}
@@ -982,20 +958,15 @@ export default function PantallaRegistro(props: any) {
                       />
                       <TouchableOpacity
                         onPress={() => setMostrarContrasena(!mostrarContrasena)}
-                        style={[
-                          estilos.eyeButton,
-                          { width: tamanos.eyeButtonSize, height: tamanos.eyeButtonSize },
-                        ]}
+                        style={[estilos.eyeButton, { width: tamanos.eyeButtonSize, height: tamanos.eyeButtonSize }]}
                         accessibilityRole="button"
-                        accessibilityLabel={
-                          mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                        }
+                        accessibilityLabel={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                         hitSlop={8}
                       >
                         <Ionicons
                           name={mostrarContrasena ? 'eye-outline' : 'eye-off-outline'}
                           size={tamanos.iconSize}
-                          color={COLOR_TEXTO_DETALLE}
+                          color={C.textSecondary}
                         />
                       </TouchableOpacity>
                     </View>
@@ -1003,13 +974,13 @@ export default function PantallaRegistro(props: any) {
                       <Ionicons
                         name={contrasena.length >= 6 ? 'checkmark-circle' : 'information-circle-outline'}
                         size={tamanos.hintSize + 3}
-                        color={contrasena.length >= 6 ? '#2E7D32' : COLOR_TEXTO_DETALLE}
+                        color={contrasena.length >= 6 ? C.success : C.textSecondary}
                       />
                       <Text
                         style={[
                           estilos.passwordHint,
-                          { fontSize: tamanos.hintSize },
-                          contrasena.length >= 6 && estilos.passwordHintSuccess,
+                          { fontSize: tamanos.hintSize, color: C.textSecondary },
+                          contrasena.length >= 6 && { color: C.success, fontWeight: '600' },
                         ]}
                         allowFontScaling={false}
                       >
@@ -1022,7 +993,7 @@ export default function PantallaRegistro(props: any) {
                     </View>
                     {erroresCampos.contrasena && (
                       <Text
-                        style={[estilos.errorCampo, { fontSize: tamanos.errorSize }]}
+                        style={[estilos.errorCampo, { fontSize: tamanos.errorSize, color: C.danger }]}
                         accessibilityLiveRegion="polite"
                         allowFontScaling={false}
                       >
@@ -1035,7 +1006,7 @@ export default function PantallaRegistro(props: any) {
                       style={[
                         estilos.legalContainer,
                         isCompactHeight && { marginTop: 8, padding: 8 },
-                        { borderRadius: tamanos.inputRadius },
+                        { borderRadius: tamanos.inputRadius, backgroundColor: C.surfaceHover, borderColor: C.border },
                       ]}
                     >
                       <View style={estilos.terminosCheckboxContainer}>
@@ -1057,27 +1028,19 @@ export default function PantallaRegistro(props: any) {
                               {
                                 width: tamanos.checkboxSize,
                                 height: tamanos.checkboxSize,
-                                borderColor: terminosAceptados
-                                  ? DISENO.colors.accent
-                                  : COLOR_TEXTO_DETALLE,
-                                backgroundColor: terminosAceptados
-                                  ? DISENO.colors.accent
-                                  : 'transparent',
+                                borderColor: terminosAceptados ? C.accent : C.textSecondary,
+                                backgroundColor: terminosAceptados ? C.accent : 'transparent',
                               },
                             ]}
                           >
                             {terminosAceptados && (
-                              <Ionicons
-                                name="checkmark"
-                                size={tamanos.checkboxSize * 0.65}
-                                color={DISENO.colors.surface}
-                              />
+                              <Ionicons name="checkmark" size={tamanos.checkboxSize * 0.65} color={C.blanco} />
                             )}
                           </View>
                         </TouchableOpacity>
                         <View style={estilos.terminosTextos}>
                           <Text
-                            style={[estilos.terminosCheckboxTexto, { fontSize: tamanos.legalSize }]}
+                            style={[estilos.terminosCheckboxTexto, { fontSize: tamanos.legalSize, color: C.textSecondary }]}
                             allowFontScaling={false}
                           >
                             Acepto los términos y condiciones.
@@ -1089,7 +1052,7 @@ export default function PantallaRegistro(props: any) {
                             accessibilityRole="link"
                           >
                             <Text
-                              style={[estilos.terminosLink, { fontSize: tamanos.legalSize }]}
+                              style={[estilos.terminosLink, { fontSize: tamanos.legalSize, color: C.accent }]}
                               allowFontScaling={false}
                             >
                               Leer Términos y Condiciones
@@ -1099,7 +1062,7 @@ export default function PantallaRegistro(props: any) {
                       </View>
                       {erroresCampos.terminos && (
                         <Text
-                          style={[estilos.errorCampo, { fontSize: tamanos.errorSize }]}
+                          style={[estilos.errorCampo, { fontSize: tamanos.errorSize, color: C.danger }]}
                           accessibilityLiveRegion="polite"
                           allowFontScaling={false}
                         >
@@ -1107,7 +1070,7 @@ export default function PantallaRegistro(props: any) {
                         </Text>
                       )}
 
-                      <View style={[estilos.legalDivisor, isCompactHeight && { marginVertical: 4 }]} />
+                      <View style={[estilos.legalDivisor, { backgroundColor: C.border }, isCompactHeight && { marginVertical: 4 }]} />
 
                       <View style={estilos.legalLinksContainer}>
                         <TouchableOpacity
@@ -1116,13 +1079,9 @@ export default function PantallaRegistro(props: any) {
                           activeOpacity={0.7}
                           accessibilityRole="link"
                         >
-                          <Ionicons
-                            name="shield-checkmark-outline"
-                            size={tamanos.hintSize + 3}
-                            color={DISENO.colors.accent}
-                          />
+                          <Ionicons name="shield-checkmark-outline" size={tamanos.hintSize + 3} color={C.accent} />
                           <Text
-                            style={[estilos.legalLinkTexto, { fontSize: tamanos.legalSize }]}
+                            style={[estilos.legalLinkTexto, { fontSize: tamanos.legalSize, color: C.accent }]}
                             allowFontScaling={false}
                           >
                             Leer Política de Privacidad
@@ -1135,10 +1094,7 @@ export default function PantallaRegistro(props: any) {
                     <TouchableOpacity
                       style={[
                         estilos.boton,
-                        {
-                          marginTop: isCompactHeight ? 10 : tamanos.fieldSpacing + 4,
-                          borderRadius: tamanos.buttonRadius,
-                        },
+                        { marginTop: isCompactHeight ? 10 : tamanos.fieldSpacing + 4, borderRadius: tamanos.buttonRadius },
                         cargando && { opacity: 0.7 },
                       ]}
                       onPress={manejarRegistro}
@@ -1149,27 +1105,17 @@ export default function PantallaRegistro(props: any) {
                       accessibilityState={{ disabled: cargando, busy: cargando }}
                     >
                       <LinearGradient
-                        colors={[DISENO.colors.gradientStart, DISENO.colors.gradientEnd]}
-                        style={[
-                          estilos.botonGradient,
-                          { paddingVertical: tamanos.buttonPaddingV },
-                        ]}
+                        colors={[C.accent, C.accentLight]}
+                        style={[estilos.botonGradient, { paddingVertical: tamanos.buttonPaddingV }]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                       >
                         {cargando ? (
-                          <ActivityIndicator color={DISENO.colors.surface} size="small" />
+                          <ActivityIndicator color={C.blanco} size="small" />
                         ) : (
                           <>
-                            <Ionicons
-                              name="person-add"
-                              size={tamanos.buttonTextSize + 4}
-                              color={DISENO.colors.surface}
-                            />
-                            <Text
-                              style={[estilos.textoBoton, { fontSize: tamanos.buttonTextSize }]}
-                              allowFontScaling={false}
-                            >
+                            <Ionicons name="person-add" size={tamanos.buttonTextSize + 4} color={C.blanco} />
+                            <Text style={[estilos.textoBoton, { fontSize: tamanos.buttonTextSize }]} allowFontScaling={false}>
                               Crear cuenta
                             </Text>
                           </>
@@ -1186,43 +1132,43 @@ export default function PantallaRegistro(props: any) {
                         accessibilityRole="button"
                         accessibilityLabel="Volver e iniciar sesión"
                       >
-                        <Text
-                          style={[estilos.enlace, { fontSize: tamanos.enlaceSize }]}
-                          allowFontScaling={false}
-                        >
+                        <Text style={[estilos.enlace, { fontSize: tamanos.enlaceSize, color: C.textSecondary }]} allowFontScaling={false}>
                           ¿Ya tenés cuenta?{' '}
-                          <Text style={estilos.enlaceDestacado}>Iniciá sesión</Text>
+                          <Text style={[estilos.enlaceDestacado, { color: C.accent }]}>Iniciá sesión</Text>
                         </Text>
                       </TouchableOpacity>
                     </View>
 
                     <View style={estilos.separadorContainer}>
-                      <View style={estilos.separador} />
-                      <Text
-                        style={[estilos.separadorTexto, { fontSize: tamanos.hintSize }]}
-                        allowFontScaling={false}
-                      >
+                      <View style={[estilos.separador, { backgroundColor: C.border }]} />
+                      <Text style={[estilos.separadorTexto, { fontSize: tamanos.hintSize, color: C.textSecondary }]} allowFontScaling={false}>
                         o
                       </Text>
-                      <View style={estilos.separador} />
+                      <View style={[estilos.separador, { backgroundColor: C.border }]} />
                     </View>
 
+                    {/* Ver el menú (reemplaza "Continuar como invitado") */}
                     <TouchableOpacity
                       style={[
-                        estilos.botonInvitado,
-                        { minHeight: tamanos.inputHeight, borderRadius: tamanos.inputRadius },
+                        estilos.botonMenu,
+                        {
+                          minHeight: tamanos.inputHeight,
+                          borderRadius: tamanos.inputRadius,
+                          borderColor: C.border,
+                          backgroundColor: C.surfaceHover,
+                        },
                       ]}
-                      onPress={() => props.navigation.navigate('Principal')}
-                      activeOpacity={0.6}
+                      onPress={() => props.navigation.navigate('Principal', { screen: 'Menu' })}
+                      activeOpacity={0.7}
                       accessibilityRole="button"
-                      accessibilityLabel="Continuar como invitado"
+                      accessibilityLabel="Ver el menú sin registrarme"
                     >
-                      <Ionicons name="person-outline" size={20} color={COLOR_TEXTO_DETALLE} />
+                      <Ionicons name="restaurant-outline" size={20} color={C.textSecondary} />
                       <Text
-                        style={[estilos.botonInvitadoTexto, { fontSize: tamanos.enlaceSize }]}
+                        style={[estilos.botonMenuTexto, { fontSize: tamanos.enlaceSize, color: C.textSecondary }]}
                         allowFontScaling={false}
                       >
-                        Continuar como invitado
+                        Ver el menú
                       </Text>
                     </TouchableOpacity>
                   </Animated.View>
@@ -1243,392 +1189,103 @@ export default function PantallaRegistro(props: any) {
 // ============================================================
 const estilos = StyleSheet.create({
   contenedor: { flex: 1, backgroundColor: '#FFF6EA' },
-  fondoDecorativo: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    overflow: 'hidden',
-  },
+  fondoDecorativo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
   manchaFondo: { position: 'absolute', borderRadius: 999 },
   manchaAmarilla: {
-    width: 250,
-    height: 250,
-    top: -125,
-    right: -95,
-    backgroundColor: '#F5C518',
-    opacity: 0.13,
+    width: 250, height: 250, top: -125, right: -95,
+    backgroundColor: '#F5C518', opacity: 0.13,
   },
   manchaCoral: {
-    width: 210,
-    height: 210,
-    bottom: -115,
-    left: -100,
-    backgroundColor: '#E53935',
-    opacity: 0.08,
+    width: 210, height: 210, bottom: -115, left: -100,
+    backgroundColor: '#E53935', opacity: 0.08,
   },
   keyboardView: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center' },
-  contenidoCentral: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-  },
-  logoContainer: { alignItems: 'center', justifyContent: 'center', width: '100%' },
-  logoWrapper: {
-    marginBottom: 8,
-    ...DISENO.shadow.lg,
-    shadowColor: DISENO.colors.accent,
-    shadowOpacity: 0.25,
-  },
-  logoImage: { backgroundColor: 'transparent', borderRadius: 100 },
-  titulo: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '700',
-    color: DISENO.colors.text,
-    textAlign: 'center',
-    lineHeight: 34,
-    includeFontPadding: false,
-  },
-  subtitulo: {
-    fontFamily: FUENTES.regular,
-    color: COLOR_TEXTO_SECUNDARIO,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 20,
-    includeFontPadding: false,
-  },
+  contenidoCentral: { width: '100%', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
 
-  // Banner puntos
-  bannerPuntosContainer: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    borderRadius: 16,
-    gap: 12,
-    backgroundColor: '#FFF8DB',
-    borderWidth: 1,
-    borderColor: '#F0D675',
+  // HEADER FRANQUICIA (colores fijos en el JSX)
+  headerFranquicia: { alignItems: 'center', width: '100%' },
+  logoSelloWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
+  logoSelloBorde: {
+    padding: 3, borderRadius: 999,
+    shadowColor: '#E53935', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10, elevation: 6,
   },
-  bannerPuntosIcono: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FCEAA5',
+  logoSelloInterior: { backgroundColor: '#FFFFFF', borderRadius: 999, padding: 6 },
+  badgeDesde: {
+    position: 'absolute', bottom: -4, right: -6,
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 2, borderColor: '#FFFFFF',
+    backgroundColor: '#E53935',
+    shadowColor: '#1A1A1A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3,
   },
+  badgeDesdeTexto: { color: '#FFFFFF', fontSize: 8, fontWeight: '700', letterSpacing: 0.5, fontFamily: FUENTES.regular },
+  tagline: { fontFamily: FUENTES.display, fontWeight: '400', marginTop: 12, fontStyle: 'italic', textAlign: 'center', letterSpacing: 0.3 },
+  ubicacionRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  ubicacionTexto: { fontFamily: FUENTES.regular, letterSpacing: 0.2 },
+  titulo: { fontFamily: FUENTES.regular, fontWeight: '700', textAlign: 'center', lineHeight: 34, includeFontPadding: false },
+  subtitulo: { fontFamily: FUENTES.regular, textAlign: 'center', marginTop: 4, lineHeight: 20, includeFontPadding: false },
+
+  // Banner puntos (colores fijos en el JSX)
+  bannerPuntosContainer: { width: '100%', flexDirection: 'row', alignItems: 'center', alignSelf: 'center', borderRadius: 16, gap: 12, borderWidth: 1 },
+  bannerPuntosIcono: { alignItems: 'center', justifyContent: 'center' },
   bannerPuntosTextos: { flex: 1, minWidth: 0 },
-  bannerPuntosTitulo: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '700',
-    color: COLOR_PUNTOS,
-    includeFontPadding: false,
-  },
-  bannerPuntosDesc: {
-    fontFamily: FUENTES.regular,
-    color: COLOR_TEXTO_SECUNDARIO,
-    marginTop: 3,
-    includeFontPadding: false,
-  },
+  bannerPuntosTitulo: { fontFamily: FUENTES.regular, fontWeight: '700', includeFontPadding: false },
+  bannerPuntosDesc: { fontFamily: FUENTES.regular, marginTop: 3, includeFontPadding: false },
 
-  // Confirmación correo
-  confirmacionCard: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#F0D675',
-    ...DISENO.shadow.md,
-  },
-  confirmacionIcono: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFF1E8',
-    marginBottom: 16,
-  },
-  confirmacionTitulo: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '700',
-    color: DISENO.colors.text,
-    textAlign: 'center',
-    marginBottom: 8,
-    includeFontPadding: false,
-  },
-  confirmacionTexto: {
-    fontFamily: FUENTES.regular,
-    lineHeight: 20,
-    color: COLOR_TEXTO_SECUNDARIO,
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
-  confirmacionCorreo: {
-    maxWidth: '100%',
-    fontFamily: FUENTES.regular,
-    fontWeight: '700',
-    color: COLOR_PUNTOS,
-    textAlign: 'center',
-    marginVertical: 10,
-    includeFontPadding: false,
-  },
-  confirmacionReenviar: {
-    minHeight: 48,
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 20,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: '#FFF8DB',
-    borderWidth: 1,
-    borderColor: '#F0D675',
-  },
+  // Confirmación correo (card: useColores en el JSX)
+  confirmacionCard: { width: '100%', borderRadius: 22, alignItems: 'center', borderWidth: 1, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 4 },
+  confirmacionIcono: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  confirmacionTitulo: { fontFamily: FUENTES.regular, fontWeight: '700', textAlign: 'center', marginBottom: 8, includeFontPadding: false },
+  confirmacionTexto: { fontFamily: FUENTES.regular, lineHeight: 20, textAlign: 'center', includeFontPadding: false },
+  confirmacionCorreo: { maxWidth: '100%', fontFamily: FUENTES.regular, fontWeight: '700', textAlign: 'center', marginVertical: 10, includeFontPadding: false },
+  confirmacionReenviar: { minHeight: 48, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 20, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1 },
   confirmacionReenviarDeshabilitado: { opacity: 0.65 },
-  confirmacionReenviarTexto: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '700',
-    color: DISENO.colors.accent,
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
-  confirmacionVolver: {
-    minHeight: 44,
-    justifyContent: 'center',
-    marginTop: 8,
-    paddingHorizontal: 8,
-  },
-  confirmacionVolverTexto: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '600',
-    color: COLOR_TEXTO_SECUNDARIO,
-    textDecorationLine: 'underline',
-    includeFontPadding: false,
-  },
+  confirmacionReenviarTexto: { fontFamily: FUENTES.regular, fontWeight: '700', textAlign: 'center', includeFontPadding: false },
+  confirmacionVolver: { minHeight: 44, justifyContent: 'center', marginTop: 8, paddingHorizontal: 8 },
+  confirmacionVolverTexto: { fontFamily: FUENTES.regular, fontWeight: '600', textDecorationLine: 'underline', includeFontPadding: false },
 
-  // Formulario
-  formulario: {
-    width: '100%',
-    alignSelf: 'center',
-    backgroundColor: DISENO.colors.surface,
-    borderRadius: 24,
-    ...DISENO.shadow.md,
-    borderWidth: 1,
-    borderColor: DISENO.colors.border,
-  },
-  label: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '600',
-    color: DISENO.colors.text,
-    includeFontPadding: false,
-    lineHeight: 20,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: DISENO.colors.border,
-  },
-  inputError: {
-    borderColor: DISENO.colors.danger,
-    backgroundColor: '#FFF7F6',
-  },
+  // Formulario (card: useColores en el JSX)
+  formulario: { width: '100%', alignSelf: 'center', borderRadius: 24, borderWidth: 1, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 4 },
+  label: { fontFamily: FUENTES.regular, fontWeight: '600', includeFontPadding: false, lineHeight: 20 },
+  inputContainer: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
   inputIcon: { marginRight: 10, flexShrink: 0 },
-  input: {
-    fontFamily: FUENTES.regular,
-    color: DISENO.colors.text,
-    paddingVertical: 0,
-    flex: 1,
-    minWidth: 0,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
+  input: { fontFamily: FUENTES.regular, paddingVertical: 0, flex: 1, minWidth: 0, includeFontPadding: false, textAlignVertical: 'center' },
   eyeButton: { alignItems: 'center', justifyContent: 'center' },
-  passwordHintContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 6,
-    marginLeft: 4,
-  },
-  passwordHint: {
-    fontFamily: FUENTES.regular,
-    color: COLOR_TEXTO_DETALLE,
-    includeFontPadding: false,
-  },
-  passwordHintSuccess: { color: '#2E7D32', fontWeight: '600' },
-  errorCampo: {
-    fontFamily: FUENTES.regular,
-    color: DISENO.colors.danger,
-    marginTop: 5,
-    marginLeft: 4,
-    includeFontPadding: false,
-    lineHeight: 18,
-  },
-  errorCorreoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 6,
-    paddingHorizontal: 4,
-  },
-  errorCorreoTexto: {
-    fontFamily: FUENTES.regular,
-    color: DISENO.colors.danger,
-    flex: 1,
-    includeFontPadding: false,
-    lineHeight: 18,
-  },
+  passwordHintContainer: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, marginLeft: 4 },
+  passwordHint: { fontFamily: FUENTES.regular, includeFontPadding: false },
+  errorCampo: { fontFamily: FUENTES.regular, marginTop: 5, marginLeft: 4, includeFontPadding: false, lineHeight: 18 },
+  errorCorreoContainer: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, paddingHorizontal: 4 },
+  errorCorreoTexto: { fontFamily: FUENTES.regular, flex: 1, includeFontPadding: false, lineHeight: 18 },
 
-  // Legal
-  legalContainer: {
-    marginTop: 16,
-    width: '100%',
-    backgroundColor: '#FFFDF7',
-    padding: 12,
-    borderWidth: 1,
-    borderColor: DISENO.colors.border,
-  },
-  terminosCheckboxContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 4,
-    width: '100%',
-  },
-  checkboxAction: {
-    width: 40,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    transform: [{ translateY: -10 }],
-  },
+  // Legal (card: useColores en el JSX)
+  legalContainer: { marginTop: 16, width: '100%', padding: 12, borderWidth: 1 },
+  terminosCheckboxContainer: { flexDirection: 'row', alignItems: 'flex-start', gap: 4, width: '100%' },
+  checkboxAction: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0, transform: [{ translateY: -10 }] },
   terminosTextos: { flex: 1, minWidth: 0, flexShrink: 1, gap: 2 },
-  checkbox: {
-    borderRadius: 6,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexShrink: 0,
-  },
-  terminosCheckboxTexto: {
-    fontFamily: FUENTES.regular,
-    color: COLOR_TEXTO_SECUNDARIO,
-    fontWeight: '500',
-    lineHeight: 20,
-    includeFontPadding: false,
-  },
-  terminosLink: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '600',
-    color: DISENO.colors.accent,
-    textDecorationLine: 'underline',
-    includeFontPadding: false,
-  },
-  legalDivisor: {
-    height: 1,
-    backgroundColor: DISENO.colors.border,
-    marginVertical: 12,
-    width: '100%',
-  },
-  legalLinksContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    gap: 8,
-  },
-  legalLinkItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  legalLinkTexto: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '600',
-    color: DISENO.colors.accent,
-    includeFontPadding: false,
-  },
+  checkbox: { borderRadius: 6, borderWidth: 2, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  terminosCheckboxTexto: { fontFamily: FUENTES.regular, fontWeight: '500', lineHeight: 20, includeFontPadding: false },
+  terminosLink: { fontFamily: FUENTES.regular, fontWeight: '600', textDecorationLine: 'underline', includeFontPadding: false },
+  legalDivisor: { height: 1, marginVertical: 12, width: '100%' },
+  legalLinksContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: '100%', gap: 8 },
+  legalLinkItem: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  legalLinkTexto: { fontFamily: FUENTES.regular, fontWeight: '600', includeFontPadding: false },
 
   // Botón
-  boton: {
-    overflow: 'hidden',
-    ...DISENO.shadow.md,
-    shadowColor: DISENO.colors.accent,
-    shadowOpacity: 0.4,
-  },
-  botonGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 24,
-  },
-  textoBoton: {
-    fontFamily: FUENTES.display,
-    fontWeight: '400',
-    color: DISENO.colors.surface,
-    letterSpacing: 1.5,
-    includeFontPadding: false,
-    lineHeight: 24,
-  },
+  boton: { overflow: 'hidden', shadowColor: '#E53935', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 6 },
+  botonGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
+  textoBoton: { fontFamily: FUENTES.display, fontWeight: '400', color: '#FFFFFF', letterSpacing: 1.5, includeFontPadding: false, lineHeight: 24 },
 
   // Enlaces
   enlacesContainer: { marginTop: 12, alignItems: 'center' },
   enlaceAccion: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  enlace: {
-    fontFamily: FUENTES.regular,
-    color: COLOR_TEXTO_SECUNDARIO,
-    fontWeight: '500',
-    includeFontPadding: false,
-  },
-  enlaceDestacado: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '700',
-    color: DISENO.colors.accent,
-  },
+  enlace: { fontFamily: FUENTES.regular, fontWeight: '500', includeFontPadding: false },
+  enlaceDestacado: { fontFamily: FUENTES.regular, fontWeight: '700' },
 
   // Separador
-  separadorContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 22,
-    marginBottom: 14,
-  },
-  separador: { flex: 1, height: 1, backgroundColor: DISENO.colors.border },
-  separadorTexto: {
-    fontFamily: FUENTES.regular,
-    fontWeight: '600',
-    color: COLOR_TEXTO_DETALLE,
-    paddingHorizontal: 16,
-    includeFontPadding: false,
-  },
+  separadorContainer: { flexDirection: 'row', alignItems: 'center', marginTop: 22, marginBottom: 14 },
+  separador: { flex: 1, height: 1 },
+  separadorTexto: { fontFamily: FUENTES.regular, fontWeight: '600', paddingHorizontal: 16, includeFontPadding: false },
 
-  // Invitado
-  botonInvitado: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: DISENO.colors.border,
-    backgroundColor: DISENO.colors.surfaceHover,
-  },
-  botonInvitadoTexto: {
-    fontFamily: FUENTES.regular,
-    color: COLOR_TEXTO_SECUNDARIO,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-    includeFontPadding: false,
-  },
+  // Ver el menú (reemplaza botonInvitado)
+  botonMenu: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderWidth: 1 },
+  botonMenuTexto: { fontFamily: FUENTES.regular, fontWeight: '500', letterSpacing: 0.2, includeFontPadding: false },
 });

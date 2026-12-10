@@ -1,5 +1,5 @@
-﻿// screens/auth/PantallaLogin.tsx - V2 100% RESPONSIVE + PERMISOS ONBOARDING
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+﻿// screens/auth/PantallaLogin.tsx - V3 FRANQUICIA + useColores + TOKENS
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -28,29 +28,31 @@ import { makeRedirectUri } from 'expo-auth-session';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { notificacionService } from '../../services/notificacionService';
 import { supabase } from '../../lib/supabase';
-import { DISENO, useResponsive } from '../../lib/colores';
-import { FUENTES, TAMANOS_DISPLAY } from '../../lib/fuentes';
+import { useResponsive, TOKENS } from '../../lib/colores';
+import { useColores } from '../../lib/theme';
+import { FUENTES } from '../../lib/fuentes';
 import { RootStackParamList } from '../../lib/tipos';
+import { useEstadoApertura } from '../../utils/horarioAtencion';
 
-// 🚀 Imports para la estrategia de permisos amigables
-import { yaVioModalPermisos, marcarModalPermisosVisto, solicitarPermisosCompletosApp } from '../../utils/permisosHelper';
+// 🚀 Estrategia de permisos amigables
+import {
+  yaVioModalPermisos,
+  marcarModalPermisosVisto,
+  solicitarPermisosCompletosApp,
+} from '../../utils/permisosHelper';
 import ModalPermisosEntrada from '../../components/ModalPermisosEntrada';
 
 WebBrowser.maybeCompleteAuthSession();
 
-// 🔧 TIPO DE INSTANCIA PARA REFS (RN 0.88 + React 19)
 type TextInputInstance = React.ElementRef<typeof TextInput>;
 
 const logoImage = require('../../assets/logo-krusty.png');
 const googleLogoImage = require('../../assets/google-g-logo.png');
-const COLOR_TEXTO_SECUNDARIO_LOGIN = '#5F6368';
-const COLOR_DETALLE_LOGIN = '#687078';
-const COLOR_PUNTOS_LOGIN = '#705300';
 
 type Navigation = {
   navigate: <T extends keyof RootStackParamList>(
     screen: T,
-    params?: RootStackParamList[T]
+    params?: RootStackParamList[T],
   ) => void;
   goBack: () => void;
 };
@@ -75,6 +77,9 @@ interface TamanosLogin {
   formRadius: number;
   logoSize: number;
   logoMarginBottom: number;
+  taglineSize: number;
+  ubicacionSize: number;
+  estadoTextoSize: number;
   formTitleSize: number;
   formSubtitleSize: number;
   labelSize: number;
@@ -92,7 +97,6 @@ interface TamanosLogin {
   buttonRadius: number;
   sectionGap: number;
   errorIconSize: number;
-  headerHeightPercent: number;
 }
 
 const calcularTamanosLogin = (
@@ -109,9 +113,14 @@ const calcularTamanosLogin = (
   const formRadius = isDesktop ? 28 : 24;
 
   const anchoUtil = Math.min(ancho - paddingHorizontal * 2, maxFormWidth);
-  const logoBase = anchoUtil * 0.45;
-  const logoSize = isDesktop ? 200 : isTablet ? 180 : isSmall ? Math.min(logoBase, 130) : Math.min(logoBase, 160);
-  const logoMarginBottom = isSmall ? 12 : 18;
+  // Sello más chico que en Bienvenida para que el form quede visible
+  const logoBase = anchoUtil * 0.32;
+  const logoSize = isDesktop ? 110 : isTablet ? 100 : isSmall ? Math.min(logoBase, 72) : Math.min(logoBase, 90);
+  const logoMarginBottom = isSmall ? 8 : 12;
+
+  const taglineSize = isDesktop ? 14 : isTablet ? 13 : isSmall ? 11 : 12;
+  const ubicacionSize = isDesktop ? 12 : isTablet ? 11.5 : isSmall ? 10 : 10.5;
+  const estadoTextoSize = isDesktop ? 12 : isTablet ? 11.5 : isSmall ? 10 : 10.5;
 
   const formTitleSize = isDesktop ? 26 : isTablet ? 24 : isSmall ? 19 : 22;
   const formSubtitleSize = isDesktop ? 15 : isTablet ? 15 : isSmall ? 12.5 : 14;
@@ -132,19 +141,19 @@ const calcularTamanosLogin = (
   const buttonRadius = isSmall ? 12 : 14;
   const sectionGap = isSmall ? 10 : 14;
   const errorIconSize = isSmall ? 18 : 20;
-  const headerHeightPercent = isSmall ? 38 : 42;
-  const paddingTop = isSmall ? 8 : 12;
-  const paddingBottom = isSmall ? 20 : 30;
 
   return {
     paddingHorizontal,
-    paddingTop,
-    paddingBottom,
+    paddingTop: isSmall ? 8 : 12,
+    paddingBottom: isSmall ? 20 : 30,
     maxFormWidth,
     formPadding,
     formRadius,
     logoSize,
     logoMarginBottom,
+    taglineSize,
+    ubicacionSize,
+    estadoTextoSize,
     formTitleSize,
     formSubtitleSize,
     labelSize,
@@ -162,7 +171,6 @@ const calcularTamanosLogin = (
     buttonRadius,
     sectionGap,
     errorIconSize,
-    headerHeightPercent,
   };
 };
 
@@ -172,7 +180,16 @@ export default function PantallaLogin(props: any) {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const navigation = useNavigation<Navigation>();
 
-  const tamanos = React.useMemo(
+  // 🎨 Colores del tema activo (claro/oscuro)
+  const C = useColores();
+
+  // 🧱 Tokens semánticos
+  const { spacing, radius, motion, authBackground } = TOKENS;
+
+  // 🕒 Estado de apertura dinámico
+  const estadoApertura = useEstadoApertura();
+
+  const tamanos = useMemo(
     () =>
       calcularTamanosLogin(
         screenWidth,
@@ -197,28 +214,26 @@ export default function PantallaLogin(props: any) {
   const [tiempoRestante, setTiempoRestante] = useState(0);
   const [mensajeErrorGeneral, setMensajeErrorGeneral] = useState<string | null>(null);
 
-  // 🚀 Estados para el Modal de Permisos de Entrada
   const [mostrarModalPermisos, setMostrarModalPermisos] = useState(false);
   const [userIdLogueado, setUserIdLogueado] = useState<string | null>(null);
 
   const { iniciarSesion } = tiendaAutenticacion();
 
-  // 🔧 REFS CON TIPO CORRECTO PARA RN 0.88
   const correoInputRef = useRef<TextInputInstance>(null);
   const contrasenaInputRef = useRef<TextInputInstance>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideUpAnim = useRef(new Animated.Value(50)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const shakeAnim = useRef(new Animated.Value(0)).current;
-  const timerRef = useRef<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     cargarCredencialesGuardadas();
     cargarEstadoBloqueo();
 
     Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
-      Animated.timing(slideUpAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: motion.duration.slowest, useNativeDriver: true }),
+      Animated.timing(slideUpAnim, { toValue: 0, duration: motion.duration.slower, useNativeDriver: true }),
       Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 40, useNativeDriver: true }),
     ]).start();
 
@@ -280,7 +295,7 @@ export default function PantallaLogin(props: any) {
     if (timerRef.current) clearInterval(timerRef.current);
 
     timerRef.current = setInterval(() => {
-      setTiempoRestante(prev => {
+      setTiempoRestante((prev) => {
         if (prev <= 1) {
           setBloqueado(false);
           setIntentosFallidos(0);
@@ -295,7 +310,7 @@ export default function PantallaLogin(props: any) {
   };
 
   const iniciarBloqueo = (segundos: number = TIEMPO_BLOQUEO_SEGUNDOS) => {
-    const bloqueadoHasta = Date.now() + (segundos * 1000);
+    const bloqueadoHasta = Date.now() + segundos * 1000;
     setBloqueado(true);
     setTiempoRestante(segundos);
     guardarEstadoBloqueo(MAX_INTENTOS, bloqueadoHasta);
@@ -404,42 +419,44 @@ export default function PantallaLogin(props: any) {
     if (errorLower.includes('invalid login credentials')) {
       return {
         titulo: '❌ Credenciales inválidas',
-        mensaje: 'El correo o la contraseña son incorrectos.\n\n📌 Verifica que:\n• El correo esté escrito correctamente\n• La contraseña sea la correcta\n• No tengas mayúsculas accidentales'
+        mensaje:
+          'El correo o la contraseña son incorrectos.\n\n📌 Verifica que:\n• El correo esté escrito correctamente\n• La contraseña sea la correcta\n• No tengas mayúsculas accidentales',
       };
     }
     if (errorLower.includes('user not found')) {
       return {
         titulo: '👤 Usuario no encontrado',
-        mensaje: 'No encontramos una cuenta con este correo.\n\n📌 ¿Quieres crear una cuenta nueva?'
+        mensaje: 'No encontramos una cuenta con este correo.\n\n📌 ¿Quieres crear una cuenta nueva?',
       };
     }
     if (errorLower.includes('email not confirmed')) {
       return {
         titulo: '📧 Correo no confirmado',
-        mensaje: 'Tu correo aún no ha sido confirmado.\n\n📌 Revisa tu bandeja de entrada y haz clic en el enlace de confirmación.'
+        mensaje:
+          'Tu correo aún no ha sido confirmado.\n\n📌 Revisa tu bandeja de entrada y haz clic en el enlace de confirmación.',
       };
     }
     if (errorLower.includes('invalid email')) {
       return {
         titulo: '📧 Correo inválido',
-        mensaje: 'El formato del correo electrónico no es válido.\n\n📌 Ejemplo: usuario@dominio.com'
+        mensaje: 'El formato del correo electrónico no es válido.\n\n📌 Ejemplo: usuario@dominio.com',
       };
     }
     if (errorLower.includes('too many requests') || errorLower.includes('rate limit')) {
       return {
         titulo: '⏳ Demasiados intentos',
-        mensaje: 'Has superado el límite de intentos.\n\n⏱️ Espera 1 minuto y vuelve a intentarlo.'
+        mensaje: 'Has superado el límite de intentos.\n\n⏱️ Espera 1 minuto y vuelve a intentarlo.',
       };
     }
     if (errorLower.includes('network') || errorLower.includes('connection')) {
       return {
         titulo: '📡 Sin conexión',
-        mensaje: 'No pudimos conectar con el servidor.\n\n📌 Verifica tu conexión a internet.'
+        mensaje: 'No pudimos conectar con el servidor.\n\n📌 Verifica tu conexión a internet.',
       };
     }
     return {
       titulo: '⚠️ Error al iniciar sesión',
-      mensaje: error || 'Ocurrió un error inesperado. Intenta nuevamente.'
+      mensaje: error || 'Ocurrió un error inesperado. Intenta nuevamente.',
     };
   };
 
@@ -493,7 +510,10 @@ export default function PantallaLogin(props: any) {
       setIntentosFallidos(0);
       setMensajeErrorGeneral(null);
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (session?.user?.id) {
         setUserIdLogueado(session.user.id);
         const yaVisto = await yaVioModalPermisos(session.user.id);
@@ -510,7 +530,6 @@ export default function PantallaLogin(props: any) {
       } else {
         navigation.navigate('Principal');
       }
-
     } catch (error: any) {
       console.error('❌ Error en login:', error);
       shake();
@@ -531,23 +550,16 @@ export default function PantallaLogin(props: any) {
     }
   };
 
-  // 🚀 Acciones del Modal Amigable de Permisos
   const handleAceptarModalPermisos = async () => {
     setMostrarModalPermisos(false);
-    if (userIdLogueado) {
-      await marcarModalPermisosVisto(userIdLogueado);
-    }
-    if (userIdLogueado) {
-      await solicitarPermisosCompletosApp(userIdLogueado);
-    }
+    if (userIdLogueado) await marcarModalPermisosVisto(userIdLogueado);
+    if (userIdLogueado) await solicitarPermisosCompletosApp(userIdLogueado);
     navigation.navigate('Principal');
   };
 
   const handleOmitirModalPermisos = async () => {
     setMostrarModalPermisos(false);
-    if (userIdLogueado) {
-      await marcarModalPermisosVisto(userIdLogueado);
-    }
+    if (userIdLogueado) await marcarModalPermisosVisto(userIdLogueado);
     navigation.navigate('Principal');
   };
 
@@ -563,10 +575,7 @@ export default function PantallaLogin(props: any) {
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: {
-          redirectTo,
-          skipBrowserRedirect: true,
-        },
+        options: { redirectTo, skipBrowserRedirect: true },
       });
 
       if (error) throw error;
@@ -574,9 +583,7 @@ export default function PantallaLogin(props: any) {
 
       const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
 
-      if (res.type !== 'success' || !res.url) {
-        return;
-      }
+      if (res.type !== 'success' || !res.url) return;
 
       const url = res.url;
       const queryParams = new URLSearchParams(url.split('?')[1] || '');
@@ -601,8 +608,10 @@ export default function PantallaLogin(props: any) {
         }
       }
 
-      // Después de Google Login exitoso, verificamos también los permisos
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (session?.user?.id) {
         setUserIdLogueado(session.user.id);
         const yaVisto = await yaVioModalPermisos(session.user.id);
@@ -621,48 +630,78 @@ export default function PantallaLogin(props: any) {
     }
   };
 
-  const manejarInvitado = async () => {
+  // 🆕 "Ver el menú" → directo al menú (consistente con Bienvenida)
+  const manejarVerMenu = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (session?.user?.id) {
         await notificacionService.registrarToken(session.user.id);
       }
     } catch (error) {
-      console.log('⚠️ Error en invitado:', error);
+      console.log('⚠️ Error en Ver el menú:', error);
     }
-    navigation.navigate('Principal');
+    navigation.navigate('Principal', { screen: 'Menu' });
   };
 
   const handleCorreoChange = (text: string) => {
     setCorreo(text);
-    if (errores.correo) setErrores(prev => ({ ...prev, correo: undefined }));
+    if (errores.correo) setErrores((prev) => ({ ...prev, correo: undefined }));
     if (mensajeErrorGeneral) setMensajeErrorGeneral(null);
   };
 
   const handleContrasenaChange = (text: string) => {
     setContrasena(text);
-    if (errores.contrasena) setErrores(prev => ({ ...prev, contrasena: undefined }));
+    if (errores.contrasena) setErrores((prev) => ({ ...prev, contrasena: undefined }));
     if (mensajeErrorGeneral) setMensajeErrorGeneral(null);
   };
 
   if (cargandoRecordatorio) {
     return (
-      <View style={[estilos.contenedor, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={DISENO.colors.accent} />
+      <View style={[estilos.contenedor, { justifyContent: 'center', alignItems: 'center', backgroundColor: C.fondo }]}>
+        <ActivityIndicator size="large" color={C.accent} />
       </View>
     );
   }
 
   return (
-    <View style={estilos.contenedor}>
-      <View style={estilos.background} />
-
+    <View style={[estilos.contenedor, { backgroundColor: C.fondo }]}>
+      {/* 🎨 FONDO CÁLIDO CON MANCHAS (identidad de franquicia) */}
       <LinearGradient
-        colors={[DISENO.colors.gradientStart, DISENO.colors.gradientEnd]}
-        style={[estilos.headerGradiente, { height: `${tamanos.headerHeightPercent}%` }]}
+        colors={authBackground.gradient as unknown as [string, string]}
+        style={estilos.fondoGradiente}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       />
+      <View pointerEvents="none" style={estilos.fondoDecorativo}>
+        <View
+          style={[
+            estilos.manchaFondo,
+            {
+              width: authBackground.manchaAmarilla.size,
+              height: authBackground.manchaAmarilla.size,
+              top: authBackground.manchaAmarilla.top,
+              right: authBackground.manchaAmarilla.right,
+              backgroundColor: authBackground.manchaAmarilla.color,
+              opacity: authBackground.manchaAmarilla.opacity,
+            },
+          ]}
+        />
+        <View
+          style={[
+            estilos.manchaFondo,
+            {
+              width: authBackground.manchaCoral.size,
+              height: authBackground.manchaCoral.size,
+              bottom: authBackground.manchaCoral.bottom,
+              left: authBackground.manchaCoral.left,
+              backgroundColor: authBackground.manchaCoral.color,
+              opacity: authBackground.manchaCoral.opacity,
+            },
+          ]}
+        />
+      </View>
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -680,10 +719,10 @@ export default function PantallaLogin(props: any) {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* LOGO */}
+          {/* 🏷️ HEADER DE FRANQUICIA */}
           <Animated.View
             style={[
-              estilos.logoContainer,
+              estilos.headerFranquicia,
               {
                 opacity: fadeAnim,
                 transform: [{ scale: scaleAnim }],
@@ -691,21 +730,78 @@ export default function PantallaLogin(props: any) {
               },
             ]}
           >
-            <View style={estilos.logoWrapper}>
-              <Image
-                source={logoImage}
-                style={{
-                  width: tamanos.logoSize,
-                  height: tamanos.logoSize,
-                  backgroundColor: 'transparent',
-                  borderRadius: 999,
-                }}
-                resizeMode="contain"
+            <View style={estilos.logoSelloWrap}>
+              <LinearGradient
+                colors={[C.accent, C.accentLight]}
+                style={estilos.logoSelloBorde}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <View style={[estilos.logoSelloInterior, { backgroundColor: C.surface }]}>
+                  <Image
+                    source={logoImage}
+                    style={{ width: tamanos.logoSize, height: tamanos.logoSize, borderRadius: 999 }}
+                    resizeMode="contain"
+                  />
+                </View>
+              </LinearGradient>
+
+              <View style={[estilos.badgeDesde, { backgroundColor: C.accent, borderColor: C.surface }]}>
+                <Text style={estilos.badgeDesdeTexto}>Desde 2024</Text>
+              </View>
+            </View>
+
+            <Text
+              style={[
+                estilos.tagline,
+                { fontSize: tamanos.taglineSize, color: C.text },
+              ]}
+              allowFontScaling={false}
+            >
+              Carne de verdad, sabor honesto
+            </Text>
+
+            <View style={estilos.ubicacionRow}>
+              <Ionicons name="location" size={tamanos.ubicacionSize} color={C.textSecondary} />
+              <Text
+                style={[estilos.ubicacionTexto, { fontSize: tamanos.ubicacionSize, color: C.textSecondary }]}
+                allowFontScaling={false}
+              >
+                San Francisco Solano, Quilmes
+              </Text>
+            </View>
+
+            <View
+              style={[
+                estilos.estadoBadge,
+                {
+                  backgroundColor: estadoApertura.abierto ? C.success + '15' : C.danger + '15',
+                  borderColor: estadoApertura.abierto ? C.success + '40' : C.danger + '40',
+                },
+              ]}
+            >
+              <View
+                style={[
+                  estilos.estadoDot,
+                  { backgroundColor: estadoApertura.abierto ? C.success : C.danger },
+                ]}
               />
+              <Text
+                style={[
+                  estilos.estadoTexto,
+                  {
+                    fontSize: tamanos.estadoTextoSize,
+                    color: estadoApertura.abierto ? C.success : C.danger,
+                  },
+                ]}
+                allowFontScaling={false}
+              >
+                {estadoApertura.textoBadge}
+              </Text>
             </View>
           </Animated.View>
 
-          {/* FORMULARIO */}
+          {/* 📝 FORMULARIO */}
           <Animated.View
             style={[
               estilos.formulario,
@@ -717,19 +813,21 @@ export default function PantallaLogin(props: any) {
                 alignSelf: 'center',
                 padding: tamanos.formPadding,
                 borderRadius: tamanos.formRadius,
+                backgroundColor: C.surface,
+                borderColor: C.border,
               },
             ]}
           >
             <View style={[estilos.formHeader, { marginBottom: tamanos.sectionGap + 4 }]}>
               <Text
-                style={[estilos.formTitle, { fontSize: tamanos.formTitleSize }]}
+                style={[estilos.formTitle, { fontSize: tamanos.formTitleSize, color: C.text }]}
                 accessibilityRole="header"
                 allowFontScaling={false}
               >
                 ¡Bienvenidos!
               </Text>
               <Text
-                style={[estilos.formSubtitle, { fontSize: tamanos.formSubtitleSize }]}
+                style={[estilos.formSubtitle, { fontSize: tamanos.formSubtitleSize, color: C.textSecondary }]}
                 allowFontScaling={false}
               >
                 Iniciá sesión para continuar
@@ -738,25 +836,21 @@ export default function PantallaLogin(props: any) {
 
             {mensajeErrorGeneral && (
               <View
-                style={estilos.errorGeneralContainer}
+                style={[
+                  estilos.errorGeneralContainer,
+                  { backgroundColor: C.danger + '10', borderColor: C.danger + '30' },
+                ]}
                 accessibilityRole="alert"
                 accessibilityLiveRegion="polite"
               >
-                <Ionicons
-                  name="alert-circle"
-                  size={tamanos.errorIconSize}
-                  color={DISENO.colors.danger}
-                />
-                <Text style={estilos.errorGeneralTexto} allowFontScaling={false}>
+                <Ionicons name="alert-circle" size={tamanos.errorIconSize} color={C.danger} />
+                <Text style={[estilos.errorGeneralTexto, { color: C.danger }]} allowFontScaling={false}>
                   {mensajeErrorGeneral}
                 </Text>
               </View>
             )}
 
-            <Text
-              style={[estilos.label, { fontSize: tamanos.labelSize }]}
-              allowFontScaling={false}
-            >
+            <Text style={[estilos.label, { fontSize: tamanos.labelSize, color: C.text }]} allowFontScaling={false}>
               Correo electrónico
             </Text>
             <View
@@ -766,30 +860,32 @@ export default function PantallaLogin(props: any) {
                   height: tamanos.inputHeight,
                   paddingHorizontal: tamanos.inputPaddingH,
                   borderRadius: tamanos.inputRadius,
+                  backgroundColor: C.surfaceHover,
+                  borderColor: C.border,
                 },
-                errores.correo && estilos.inputError,
+                errores.correo && { borderColor: C.danger, backgroundColor: C.danger + '10' },
               ]}
             >
               <Ionicons
                 name={errores.correo ? 'alert-circle' : 'mail-outline'}
                 size={tamanos.iconSize}
-                color={errores.correo ? DISENO.colors.danger : COLOR_DETALLE_LOGIN}
+                color={errores.correo ? C.danger : C.textSecondary}
                 style={estilos.inputIcon}
               />
               <TextInput
                 ref={correoInputRef}
-                style={[estilos.input, { fontSize: tamanos.inputTextSize }]}
+                style={[estilos.input, { fontSize: tamanos.inputTextSize, color: C.text }]}
                 value={correo}
                 onChangeText={handleCorreoChange}
                 placeholder="tucorreo@ejemplo.com"
-                placeholderTextColor={COLOR_DETALLE_LOGIN}
+                placeholderTextColor={C.textTertiary}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="email"
                 importantForAutofill="yes"
                 accessibilityLabel="Correo electrónico"
-                selectionColor={DISENO.colors.accent}
+                selectionColor={C.accent}
                 editable={!cargando && !bloqueado}
                 returnKeyType="next"
                 onSubmitEditing={() => contrasenaInputRef.current?.focus()}
@@ -804,15 +900,15 @@ export default function PantallaLogin(props: any) {
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel="Borrar correo electrónico"
-                  hitSlop={8}
+                  hitSlop={TOKENS.hitSlop.sm}
                 >
-                  <Ionicons name="close-circle" size={tamanos.iconSize - 2} color={COLOR_DETALLE_LOGIN} />
+                  <Ionicons name="close-circle" size={tamanos.iconSize - 2} color={C.textSecondary} />
                 </TouchableOpacity>
               )}
             </View>
             {errores.correo && (
               <Text
-                style={[estilos.textoError, { fontSize: tamanos.smallTextSize }]}
+                style={[estilos.textoError, { fontSize: tamanos.smallTextSize, color: C.danger }]}
                 accessibilityLiveRegion="polite"
                 allowFontScaling={false}
               >
@@ -823,7 +919,7 @@ export default function PantallaLogin(props: any) {
             <Text
               style={[
                 estilos.label,
-                { fontSize: tamanos.labelSize, marginTop: tamanos.sectionGap },
+                { fontSize: tamanos.labelSize, marginTop: tamanos.sectionGap, color: C.text },
               ]}
               allowFontScaling={false}
             >
@@ -836,28 +932,30 @@ export default function PantallaLogin(props: any) {
                   height: tamanos.inputHeight,
                   paddingHorizontal: tamanos.inputPaddingH,
                   borderRadius: tamanos.inputRadius,
+                  backgroundColor: C.surfaceHover,
+                  borderColor: C.border,
                 },
-                errores.contrasena && estilos.inputError,
+                errores.contrasena && { borderColor: C.danger, backgroundColor: C.danger + '10' },
               ]}
             >
               <Ionicons
                 name={errores.contrasena ? 'alert-circle' : 'lock-closed-outline'}
                 size={tamanos.iconSize}
-                color={errores.contrasena ? DISENO.colors.danger : COLOR_DETALLE_LOGIN}
+                color={errores.contrasena ? C.danger : C.textSecondary}
                 style={estilos.inputIcon}
               />
               <TextInput
                 ref={contrasenaInputRef}
-                style={[estilos.input, { fontSize: tamanos.inputTextSize }]}
+                style={[estilos.input, { fontSize: tamanos.inputTextSize, color: C.text }]}
                 value={contrasena}
                 onChangeText={handleContrasenaChange}
                 placeholder="Tu contraseña"
-                placeholderTextColor={COLOR_DETALLE_LOGIN}
+                placeholderTextColor={C.textTertiary}
                 secureTextEntry={!mostrarContrasena}
                 autoComplete="current-password"
                 importantForAutofill="yes"
                 accessibilityLabel="Contraseña"
-                selectionColor={DISENO.colors.accent}
+                selectionColor={C.accent}
                 editable={!cargando && !bloqueado}
                 returnKeyType="done"
                 onSubmitEditing={manejarLogin}
@@ -871,18 +969,18 @@ export default function PantallaLogin(props: any) {
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                hitSlop={8}
+                hitSlop={TOKENS.hitSlop.sm}
               >
                 <Ionicons
                   name={mostrarContrasena ? 'eye-outline' : 'eye-off-outline'}
                   size={tamanos.iconSize}
-                  color={COLOR_DETALLE_LOGIN}
+                  color={C.textSecondary}
                 />
               </TouchableOpacity>
             </View>
             {errores.contrasena && (
               <Text
-                style={[estilos.textoError, { fontSize: tamanos.smallTextSize }]}
+                style={[estilos.textoError, { fontSize: tamanos.smallTextSize, color: C.danger }]}
                 accessibilityLiveRegion="polite"
                 allowFontScaling={false}
               >
@@ -896,12 +994,12 @@ export default function PantallaLogin(props: any) {
                   value={recordarUsuario}
                   onValueChange={setRecordarUsuario}
                   accessibilityLabel="Recordar usuario"
-                  trackColor={{ false: DISENO.colors.border, true: DISENO.colors.accent }}
-                  thumbColor={DISENO.colors.surface}
+                  trackColor={{ false: C.border, true: C.accent }}
+                  thumbColor={C.surface}
                   style={{ transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }] }}
                 />
                 <Text
-                  style={[estilos.recordarTexto, { fontSize: tamanos.smallTextSize }]}
+                  style={[estilos.recordarTexto, { fontSize: tamanos.smallTextSize, color: C.textSecondary }]}
                   numberOfLines={1}
                   allowFontScaling={false}
                 >
@@ -916,7 +1014,7 @@ export default function PantallaLogin(props: any) {
                 accessibilityLabel="¿Olvidaste tu contraseña?"
               >
                 <Text
-                  style={[estilos.olvidoTexto, { fontSize: tamanos.smallTextSize }]}
+                  style={[estilos.olvidoTexto, { fontSize: tamanos.smallTextSize, color: C.textSecondary }]}
                   numberOfLines={1}
                   allowFontScaling={false}
                 >
@@ -927,9 +1025,9 @@ export default function PantallaLogin(props: any) {
 
             {intentosFallidos > 0 && intentosFallidos < MAX_INTENTOS && (
               <View style={estilos.intentosContainer}>
-                <Ionicons name="warning-outline" size={14} color={DISENO.colors.danger + '80'} />
+                <Ionicons name="warning-outline" size={14} color={C.danger + '80'} />
                 <Text
-                  style={[estilos.intentosTexto, { fontSize: tamanos.smallTextSize - 1 }]}
+                  style={[estilos.intentosTexto, { fontSize: tamanos.smallTextSize - 1, color: C.danger + '80' }]}
                   allowFontScaling={false}
                 >
                   {intentosFallidos} de {MAX_INTENTOS} intentos disponibles
@@ -938,10 +1036,10 @@ export default function PantallaLogin(props: any) {
             )}
 
             {bloqueado && (
-              <View style={estilos.bloqueoContainer}>
-                <Ionicons name="time-outline" size={18} color={DISENO.colors.accent} />
+              <View style={[estilos.bloqueoContainer, { backgroundColor: C.accent + '10' }]}>
+                <Ionicons name="time-outline" size={18} color={C.accent} />
                 <Text
-                  style={[estilos.bloqueoTexto, { fontSize: tamanos.smallTextSize + 1 }]}
+                  style={[estilos.bloqueoTexto, { fontSize: tamanos.smallTextSize + 1, color: C.accent }]}
                   allowFontScaling={false}
                 >
                   ⏳ Bloqueado por {tiempoRestante} segundos
@@ -952,10 +1050,7 @@ export default function PantallaLogin(props: any) {
             <TouchableOpacity
               style={[
                 estilos.boton,
-                {
-                  marginTop: tamanos.sectionGap + 6,
-                  borderRadius: tamanos.buttonRadius,
-                },
+                { marginTop: tamanos.sectionGap + 6, borderRadius: tamanos.buttonRadius },
                 (cargando || bloqueado) && { opacity: 0.6 },
               ]}
               onPress={manejarLogin}
@@ -966,38 +1061,24 @@ export default function PantallaLogin(props: any) {
               accessibilityState={{ disabled: cargando || bloqueado, busy: cargando }}
             >
               <LinearGradient
-                colors={[DISENO.colors.gradientStart, DISENO.colors.gradientEnd]}
+                colors={[C.accent, C.accentLight]}
                 style={[estilos.botonGradient, { paddingVertical: tamanos.buttonPaddingV }]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
               >
                 {cargando ? (
-                  <ActivityIndicator color={DISENO.colors.surface} size="small" />
+                  <ActivityIndicator color={C.blanco} size="small" />
                 ) : bloqueado ? (
                   <>
-                    <Ionicons
-                      name="time"
-                      size={tamanos.buttonTextSize + 4}
-                      color={DISENO.colors.surface}
-                    />
-                    <Text
-                      style={[estilos.textoBoton, { fontSize: tamanos.buttonTextSize }]}
-                      allowFontScaling={false}
-                    >
+                    <Ionicons name="time" size={tamanos.buttonTextSize + 4} color={C.blanco} />
+                    <Text style={[estilos.textoBoton, { fontSize: tamanos.buttonTextSize }]} allowFontScaling={false}>
                       Espera {tiempoRestante}s
                     </Text>
                   </>
                 ) : (
                   <>
-                    <Ionicons
-                      name="log-in"
-                      size={tamanos.buttonTextSize + 4}
-                      color={DISENO.colors.surface}
-                    />
-                    <Text
-                      style={[estilos.textoBoton, { fontSize: tamanos.buttonTextSize }]}
-                      allowFontScaling={false}
-                    >
+                    <Ionicons name="log-in" size={tamanos.buttonTextSize + 4} color={C.blanco} />
+                    <Text style={[estilos.textoBoton, { fontSize: tamanos.buttonTextSize }]} allowFontScaling={false}>
                       Iniciar Sesión
                     </Text>
                   </>
@@ -1006,14 +1087,14 @@ export default function PantallaLogin(props: any) {
             </TouchableOpacity>
 
             <View style={[estilos.separadorContainer, { marginTop: tamanos.sectionGap + 2 }]}>
-              <View style={estilos.separador} />
+              <View style={[estilos.separador, { backgroundColor: C.border }]} />
               <Text
-                style={[estilos.separadorTexto, { fontSize: tamanos.smallTextSize }]}
+                style={[estilos.separadorTexto, { fontSize: tamanos.smallTextSize, color: C.textSecondary }]}
                 allowFontScaling={false}
               >
                 o
               </Text>
-              <View style={estilos.separador} />
+              <View style={[estilos.separador, { backgroundColor: C.border }]} />
             </View>
 
             <TouchableOpacity
@@ -1033,12 +1114,7 @@ export default function PantallaLogin(props: any) {
                 <ActivityIndicator color="#1F1F1F" size="small" />
               ) : (
                 <View style={estilos.googleButtonContent}>
-                  <Image
-                    source={googleLogoImage}
-                    style={{ width: 20, height: 20 }}
-                    resizeMode="contain"
-                    accessible={false}
-                  />
+                  <Image source={googleLogoImage} style={{ width: 20, height: 20 }} resizeMode="contain" accessible={false} />
                   <Text
                     style={[estilos.botonGoogleTexto, { fontSize: tamanos.inputTextSize }]}
                     allowFontScaling={false}
@@ -1052,59 +1128,70 @@ export default function PantallaLogin(props: any) {
             <TouchableOpacity
               style={[
                 estilos.registroCard,
-                { minHeight: tamanos.inputHeight, borderRadius: tamanos.inputRadius },
+                {
+                  minHeight: tamanos.inputHeight,
+                  borderRadius: tamanos.inputRadius,
+                  backgroundColor: C.accentSecondary + '20',
+                  borderColor: C.accentSecondary,
+                },
               ]}
               onPress={() => navigation.navigate('Registro')}
               activeOpacity={0.75}
               accessibilityRole="button"
               accessibilityLabel="Crear cuenta y recibir 500 puntos de bienvenida"
             >
-              <Ionicons name="gift-outline" size={18} color={COLOR_PUNTOS_LOGIN} />
+              <Ionicons name="gift-outline" size={18} color={C.amarilloOscuro} />
               <Text
-                style={[estilos.registroCardTexto, { fontSize: tamanos.smallTextSize }]}
+                style={[estilos.registroCardTexto, { fontSize: tamanos.smallTextSize, color: C.textSecondary }]}
                 numberOfLines={2}
                 allowFontScaling={false}
               >
                 ¿Nuevo por aquí? Creá tu cuenta y recibí{' '}
-                <Text style={estilos.registroCardDestacado}>500 puntos</Text>
+                <Text style={[estilos.registroCardDestacado, { color: C.amarilloOscuro }]}>500 puntos</Text>
               </Text>
-              <Ionicons name="chevron-forward" size={16} color={COLOR_DETALLE_LOGIN} />
+              <Ionicons name="chevron-forward" size={16} color={C.textSecondary} />
             </TouchableOpacity>
 
+            {/* 🆕 BOTÓN TERCIARIO: Ver el menú */}
             <TouchableOpacity
               style={[
-                estilos.botonInvitado,
-                { minHeight: tamanos.inputHeight - 6, borderRadius: tamanos.inputRadius },
+                estilos.botonMenu,
+                {
+                  minHeight: tamanos.inputHeight - 6,
+                  borderRadius: tamanos.inputRadius,
+                  borderColor: C.border,
+                  backgroundColor: C.surfaceHover,
+                },
               ]}
-              onPress={manejarInvitado}
-              activeOpacity={0.6}
+              onPress={manejarVerMenu}
+              activeOpacity={0.7}
               disabled={cargando}
               accessibilityRole="button"
-              accessibilityLabel="Continuar como invitado"
+              accessibilityLabel="Ver el menú sin registrarme"
               accessibilityState={{ disabled: cargando }}
             >
-              <Ionicons name="person-outline" size={18} color={COLOR_DETALLE_LOGIN} />
+              <Ionicons name="restaurant-outline" size={18} color={C.textSecondary} />
               <Text
-                style={[estilos.botonInvitadoTexto, { fontSize: tamanos.inputTextSize }]}
+                style={[estilos.botonMenuTexto, { fontSize: tamanos.inputTextSize, color: C.textSecondary }]}
                 allowFontScaling={false}
               >
-                Continuar como invitado
+                Ver el menú
               </Text>
             </TouchableOpacity>
 
             <View style={estilos.legalContainer}>
               <TouchableOpacity onPress={() => navigation.navigate('Terminos')} activeOpacity={0.6}>
                 <Text
-                  style={[estilos.legalTexto, { fontSize: tamanos.legalTextSize }]}
+                  style={[estilos.legalTexto, { fontSize: tamanos.legalTextSize, color: C.textSecondary }]}
                   allowFontScaling={false}
                 >
                   📋 Términos
                 </Text>
               </TouchableOpacity>
-              <Text style={estilos.legalSeparador}>•</Text>
+              <Text style={[estilos.legalSeparador, { color: C.textSecondary }]}>•</Text>
               <TouchableOpacity onPress={() => navigation.navigate('Privacidad')} activeOpacity={0.6}>
                 <Text
-                  style={[estilos.legalTexto, { fontSize: tamanos.legalTextSize }]}
+                  style={[estilos.legalTexto, { fontSize: tamanos.legalTextSize, color: C.textSecondary }]}
                   allowFontScaling={false}
                 >
                   🔒 Privacidad
@@ -1113,16 +1200,15 @@ export default function PantallaLogin(props: any) {
             </View>
 
             <Text
-              style={[estilos.versionTexto, { fontSize: tamanos.versionTextSize }]}
+              style={[estilos.versionTexto, { fontSize: tamanos.versionTextSize, color: C.textTertiary }]}
               allowFontScaling={false}
             >
-              v1.0.2
+              v1.0.3
             </Text>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* 🚀 MODAL AMIGABLE DE PERMISOS */}
       <ModalPermisosEntrada
         visible={mostrarModalPermisos}
         onAceptar={handleAceptarModalPermisos}
@@ -1133,51 +1219,106 @@ export default function PantallaLogin(props: any) {
 }
 
 const estilos = StyleSheet.create({
-  contenedor: { flex: 1, backgroundColor: DISENO.colors.fondo },
-  background: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: DISENO.colors.fondo },
-  headerGradiente: { position: 'absolute', top: 0, left: 0, right: 0, borderBottomLeftRadius: 40, borderBottomRightRadius: 40 },
+  contenedor: { flex: 1 },
+  fondoGradiente: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  fondoDecorativo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
+  manchaFondo: { position: 'absolute', borderRadius: 999 },
   keyboardView: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
-  logoContainer: { alignItems: 'center', justifyContent: 'center', width: '100%' },
-  logoWrapper: { ...DISENO.shadow.lg, shadowColor: DISENO.colors.accent, shadowOpacity: 0.25 },
-  formulario: { width: '100%', alignSelf: 'center', backgroundColor: DISENO.colors.surface, ...DISENO.shadow.lg, borderWidth: 1, borderColor: DISENO.colors.border },
+
+  // 🏷️ HEADER FRANQUICIA
+  headerFranquicia: { alignItems: 'center', width: '100%' },
+  logoSelloWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
+  logoSelloBorde: {
+    padding: 3,
+    borderRadius: 999,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  logoSelloInterior: { borderRadius: 999, padding: 6 },
+  badgeDesde: {
+    position: 'absolute',
+    bottom: -4,
+    right: -6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  badgeDesdeTexto: {
+    color: '#FFFFFF',
+    fontSize: 8,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    fontFamily: FUENTES.regular,
+  },
+  tagline: {
+    fontFamily: FUENTES.display,
+    fontWeight: '400',
+    marginTop: 12,
+    fontStyle: 'italic',
+    textAlign: 'center',
+    letterSpacing: 0.3,
+  },
+  ubicacionRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  ubicacionTexto: { fontFamily: FUENTES.regular, letterSpacing: 0.2 },
+  estadoBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginTop: 8,
+  },
+  estadoDot: { width: 6, height: 6, borderRadius: 3 },
+  estadoTexto: { fontFamily: FUENTES.regular, fontWeight: '600', letterSpacing: 0.2 },
+
+  // 📝 FORMULARIO
+  formulario: { width: '100%', alignSelf: 'center', borderWidth: 1, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 6 },
   formHeader: { alignItems: 'center' },
-  formTitle: { fontFamily: FUENTES.regular, color: DISENO.colors.text, fontWeight: '700', textAlign: 'center', lineHeight: 32, includeFontPadding: false },
-  formSubtitle: { fontFamily: FUENTES.regular, color: COLOR_TEXTO_SECUNDARIO_LOGIN, marginTop: 4, textAlign: 'center', lineHeight: 20, includeFontPadding: false },
-  label: { fontFamily: FUENTES.regular, fontWeight: '600', color: DISENO.colors.text, marginBottom: 4, letterSpacing: 0.2, lineHeight: 18, includeFontPadding: false },
-  inputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: DISENO.colors.surfaceHover, borderWidth: 1.5, borderColor: DISENO.colors.border },
-  inputError: { borderColor: DISENO.colors.danger, backgroundColor: DISENO.colors.danger + '10' },
+  formTitle: { fontFamily: FUENTES.regular, fontWeight: '700', textAlign: 'center', lineHeight: 32, includeFontPadding: false },
+  formSubtitle: { fontFamily: FUENTES.regular, marginTop: 4, textAlign: 'center', lineHeight: 20, includeFontPadding: false },
+  label: { fontFamily: FUENTES.regular, fontWeight: '600', marginBottom: 4, letterSpacing: 0.2, lineHeight: 18, includeFontPadding: false },
+  inputContainer: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5 },
   inputIcon: { marginRight: 10, flexShrink: 0 },
-  input: { fontFamily: FUENTES.regular, color: DISENO.colors.text, paddingVertical: 0, flex: 1, includeFontPadding: false, textAlignVertical: 'center' },
+  input: { fontFamily: FUENTES.regular, paddingVertical: 0, flex: 1, includeFontPadding: false, textAlignVertical: 'center' },
   iconActionButton: { alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  textoError: { fontFamily: FUENTES.regular, color: DISENO.colors.danger, marginTop: 4, marginLeft: 4, lineHeight: 18, includeFontPadding: false },
-  errorGeneralContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: DISENO.colors.danger + '10', borderRadius: 12, padding: 12, marginBottom: 16, gap: 8, borderWidth: 1, borderColor: DISENO.colors.danger + '30' },
-  errorGeneralTexto: { fontFamily: FUENTES.regular, color: DISENO.colors.danger, fontSize: 13, flex: 1, fontWeight: '500', lineHeight: 19, includeFontPadding: false },
+  textoError: { fontFamily: FUENTES.regular, marginTop: 4, marginLeft: 4, lineHeight: 18, includeFontPadding: false },
+  errorGeneralContainer: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, padding: 12, marginBottom: 16, gap: 8, borderWidth: 1 },
+  errorGeneralTexto: { fontFamily: FUENTES.regular, fontSize: 13, flex: 1, fontWeight: '500', lineHeight: 19, includeFontPadding: false },
   recordarContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, gap: 6 },
   recordarLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  recordarTexto: { fontFamily: FUENTES.regular, color: COLOR_TEXTO_SECUNDARIO_LOGIN, fontWeight: '500', includeFontPadding: false },
+  recordarTexto: { fontFamily: FUENTES.regular, fontWeight: '500', includeFontPadding: false },
   olvidoContainer: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 2, flexShrink: 0 },
-  olvidoTexto: { fontFamily: FUENTES.regular, color: COLOR_DETALLE_LOGIN, textDecorationLine: 'underline', fontWeight: '400', includeFontPadding: false },
+  olvidoTexto: { fontFamily: FUENTES.regular, textDecorationLine: 'underline', fontWeight: '400', includeFontPadding: false },
   intentosContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8, gap: 4 },
-  intentosTexto: { fontFamily: FUENTES.regular, color: DISENO.colors.danger + '80', fontWeight: '500', includeFontPadding: false },
-  bloqueoContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8, gap: 6, backgroundColor: DISENO.colors.accent + '10', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
-  bloqueoTexto: { fontFamily: FUENTES.regular, color: DISENO.colors.accent, fontWeight: '600', includeFontPadding: false },
-  boton: { overflow: 'hidden', ...DISENO.shadow.md, shadowColor: DISENO.colors.accent, shadowOpacity: 0.25 },
+  intentosTexto: { fontFamily: FUENTES.regular, fontWeight: '500', includeFontPadding: false },
+  bloqueoContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8, gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
+  bloqueoTexto: { fontFamily: FUENTES.regular, fontWeight: '600', includeFontPadding: false },
+  boton: { overflow: 'hidden', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 6 },
   botonGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
-  textoBoton: { fontFamily: FUENTES.display, fontWeight: '400', color: DISENO.colors.surface, letterSpacing: 1, lineHeight: 24, includeFontPadding: false },
+  textoBoton: { fontFamily: FUENTES.display, fontWeight: '400', color: '#FFFFFF', letterSpacing: 1, lineHeight: 24, includeFontPadding: false },
   botonGoogle: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#747775', paddingVertical: 10, paddingHorizontal: 12, marginTop: 10, marginBottom: 10 },
   googleButtonContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   botonGoogleTexto: { color: '#1F1F1F', fontWeight: '500', lineHeight: 20, includeFontPadding: false },
   separadorContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  separador: { flex: 1, height: 1, backgroundColor: DISENO.colors.border },
-  separadorTexto: { fontFamily: FUENTES.regular, color: COLOR_DETALLE_LOGIN, paddingHorizontal: 16, fontWeight: '600', includeFontPadding: false },
-  registroCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 10, marginTop: 8, marginBottom: 8, backgroundColor: '#FFF8DB', borderWidth: 1, borderColor: '#F0D675' },
-  registroCardTexto: { fontFamily: FUENTES.regular, color: COLOR_TEXTO_SECUNDARIO_LOGIN, fontWeight: '400', flex: 1, lineHeight: 18, includeFontPadding: false },
-  registroCardDestacado: { fontFamily: FUENTES.regular, color: COLOR_PUNTOS_LOGIN, fontWeight: '700' },
-  botonInvitado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, borderWidth: 1, borderColor: DISENO.colors.border, backgroundColor: DISENO.colors.surfaceHover, marginTop: 4 },
-  botonInvitadoTexto: { fontFamily: FUENTES.regular, color: COLOR_TEXTO_SECUNDARIO_LOGIN, fontWeight: '500', letterSpacing: 0.2, includeFontPadding: false },
+  separador: { flex: 1, height: 1 },
+  separadorTexto: { fontFamily: FUENTES.regular, paddingHorizontal: 16, fontWeight: '600', includeFontPadding: false },
+  registroCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 10, marginTop: 8, marginBottom: 8, borderWidth: 1 },
+  registroCardTexto: { fontFamily: FUENTES.regular, fontWeight: '400', flex: 1, lineHeight: 18, includeFontPadding: false },
+  registroCardDestacado: { fontFamily: FUENTES.regular, fontWeight: '700' },
+  botonMenu: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, borderWidth: 1, marginTop: 4 },
+  botonMenuTexto: { fontFamily: FUENTES.regular, fontWeight: '500', letterSpacing: 0.2, includeFontPadding: false },
   legalContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 12, gap: 8, flexWrap: 'wrap' },
-  legalTexto: { fontFamily: FUENTES.regular, color: COLOR_DETALLE_LOGIN, fontWeight: '400', textDecorationLine: 'underline', includeFontPadding: false },
-  legalSeparador: { color: COLOR_DETALLE_LOGIN, fontSize: 10, opacity: 0.8 },
-  versionTexto: { fontFamily: FUENTES.regular, color: COLOR_DETALLE_LOGIN, textAlign: 'center', marginTop: 10, includeFontPadding: false },
+  legalTexto: { fontFamily: FUENTES.regular, fontWeight: '400', textDecorationLine: 'underline', includeFontPadding: false },
+  legalSeparador: { fontSize: 10, opacity: 0.8 },
+  versionTexto: { fontFamily: FUENTES.regular, textAlign: 'center', marginTop: 10, includeFontPadding: false },
 });

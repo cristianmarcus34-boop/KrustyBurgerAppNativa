@@ -1,4 +1,6 @@
 ﻿// lib/tipos.ts - COMPLETO Y ACTUALIZADO CON TODAS LAS PROPIEDADES
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
 export type EstadoPedido = 'pendiente' | 'pago_pendiente' | 'confirmado' | 'preparando' | 'listo' | 'en_camino' | 'entregado' | 'cancelado';
 export type RolUsuario = 'cliente' | 'admin' | 'repartidor';
 
@@ -604,6 +606,18 @@ export interface ResultadoCupon {
 }
 
 // ============================================================
+// 🆕 PARAM LIST DE LAS PESTAÑAS DEL CLIENTE
+// ============================================================
+
+export type PestanasClienteParamList = {
+    Inicio: undefined;
+    Menu: undefined;
+    Carrito: undefined;
+    Pedidos: undefined;
+    Perfil: undefined;
+};
+
+// ============================================================
 // 🆕 ROOT STACK PARAM LIST PARA NAVEGACIÓN
 // ============================================================
 
@@ -612,7 +626,7 @@ export type RootStackParamList = {
     // 🔐 AUTENTICACIÓN
     // ============================================================
     Login: undefined;
-    Registro: undefined;              // ✅ AGREGADO
+    Registro: undefined;
     ResetPassword: undefined;
     NuevaContrasena: { token?: string };
     Bienvenida: undefined;
@@ -620,8 +634,9 @@ export type RootStackParamList = {
     // ============================================================
     // 👤 CLIENTE
     // ============================================================
-    Principal: undefined;
-    Carrito: { cuponAplicado?: any } | undefined;  // ✅ Con params opcionales
+    // ✅ AHORA Principal acepta params de Tab (screen + params)
+    Principal: NavigatorScreenParams<PestanasClienteParamList>;
+    Carrito: { cuponAplicado?: any } | undefined;
     Ofertas: undefined;
     Seguimiento: { pedidoId?: number } | undefined;
     DetalleProducto: { productoId?: number } | undefined;
