@@ -7,7 +7,6 @@ import {
     TouchableOpacity,
     TextInput,
     ActivityIndicator,
-    Alert,
     ScrollView,
     Modal,
     FlatList,
@@ -22,7 +21,7 @@ import * as Clipboard from 'expo-clipboard';
 import { cuponService } from '../../lib/cupones/cuponService';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { DISENO, useResponsive } from '../../lib/colores';
-import { Toast, useToast } from '../../components/Toast';
+import { Toast, useToast, AppAlert as Alert } from '../../components/Toast';
 import CuponQR from '../../components/cupones/CuponQR';
 import { CuponUsuario } from '../../lib/cupones/cuponTypes';
 import { FUENTES } from '../../lib/fuentes';

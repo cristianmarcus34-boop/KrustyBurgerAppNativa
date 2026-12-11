@@ -9,8 +9,8 @@ import {
     ActivityIndicator,
     Keyboard,
     Platform,
-    Alert,
 } from 'react-native';
+import { AppAlert as Alert } from '../Toast';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';

@@ -2,7 +2,8 @@
 // Helper de ubicación: permisos, posición actual, reverse geocoding y normalización
 
 import * as Location from 'expo-location';
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { AppAlert as Alert } from '../components/Toast';
 
 export interface DireccionNormalizada {
     latitude: number;

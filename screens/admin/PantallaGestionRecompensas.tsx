@@ -15,7 +15,6 @@ import {
     ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
-    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +23,7 @@ import { supabase } from '../../lib/supabase';
 import { DISENO, useResponsive } from '../../lib/colores';
 import { FUENTES } from '../../lib/fuentes';
 import { formatearPrecio } from '../../lib/formateador';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 
 // ============================================================
 // 📋 INTERFAZ

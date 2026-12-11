@@ -5,8 +5,8 @@ import {
     Text,
     StyleSheet,
     TouchableOpacity,
-    Alert,
 } from 'react-native';
+import { AppAlert as Alert } from '../Toast';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { Colores } from '../../lib/colores';

@@ -46,7 +46,7 @@ console.error = (...args: any[]) => {
 // 📦 IMPORTACIONES DE REACT Y NAVEGACIÓN
 // ============================================================
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, Alert, TouchableOpacity } from 'react-native';
+import { Text, TouchableOpacity } from 'react-native';
 import {
   NavigationContainer,
   NavigationContainerRef,
@@ -75,6 +75,7 @@ import { useFonts } from 'expo-font';
 // ============================================================
 import SplashScreen from './components/SplashScreen';
 import BarraInferiorProfesional from './components/BarraInferiorProfesional';
+import { AppAlert as Alert, ToastHost } from './components/Toast';
 
 // ============================================================
 // 📦 STORES Y SERVICIOS (Estado global)
@@ -1082,6 +1083,8 @@ function AppInterna() {
               />
             </View>
           )}
+
+          <ToastHost />
         </View>
       </BottomSheetModalProvider>
     </PaperProvider>

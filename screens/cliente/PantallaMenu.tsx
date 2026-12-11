@@ -11,11 +11,11 @@ import {
   RefreshControl,
   TextInput,
   useWindowDimensions,
-  Alert,
   Platform,
   Modal,
   Pressable,
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';

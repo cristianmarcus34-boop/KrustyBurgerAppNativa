@@ -8,7 +8,6 @@ import {
     Modal,
     ActivityIndicator,
     Share,
-    Alert,
     Platform,
     ScrollView,
 } from 'react-native';
@@ -21,7 +20,7 @@ import * as Sharing from 'expo-sharing';
 import { Cupon } from '../../lib/cupones/cuponTypes';
 import { formatearDescuento, colorPorTipo, iconoPorTipo } from '../../lib/cupones/cuponUtils';
 import { Colores } from '../../lib/colores';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 
 interface Props {
     visible: boolean;

@@ -2,8 +2,9 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
     View, Text, StyleSheet, FlatList, TouchableOpacity,
-    Modal, ActivityIndicator, Alert, useWindowDimensions, ScrollView
+    Modal, ActivityIndicator, useWindowDimensions, ScrollView
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

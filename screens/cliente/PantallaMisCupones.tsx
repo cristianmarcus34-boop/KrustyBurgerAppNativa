@@ -8,7 +8,6 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     RefreshControl,
-    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +19,7 @@ import { cuponService } from '../../lib/cupones/cuponService';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { DISENO, useResponsive } from '../../lib/colores';
 import { CuponUsuario } from '../../lib/cupones/cuponTypes';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 import { FUENTES } from '../../lib/fuentes';
 
 // ============================================================

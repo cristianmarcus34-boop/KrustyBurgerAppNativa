@@ -6,7 +6,6 @@ import {
     StyleSheet,
     FlatList,
     TouchableOpacity,
-    Alert,
     Animated,
     RefreshControl,
     Modal,
@@ -24,7 +23,7 @@ import { supabase } from '../../lib/supabase';
 import { useResponsive } from '../../lib/colores';
 import { useColores, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 
 // ============================================================
 // 🆕 INTERFAZ

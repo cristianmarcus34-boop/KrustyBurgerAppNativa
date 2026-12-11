@@ -11,11 +11,11 @@ import {
   RefreshControl,
   useWindowDimensions,
   Image,
-  Alert,
   Linking,
   Modal,
   Pressable,
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -25,6 +25,7 @@ import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import { TouchableRipple } from 'react-native-paper';
 import Animated2, { FadeInDown, FadeIn } from 'react-native-reanimated';
+import * as Clipboard from 'expo-clipboard';
 
 import { supabase } from '../../lib/supabase';
 import { Pedido } from '../../lib/tipos';
@@ -36,6 +37,12 @@ import { obtenerRutaPedido, obtenerInfoRutaPedido } from '../../lib/directions';
 import { formatearPrecio } from '../../lib/formateador';
 import { MarcadorPersonalizado } from '../../components/Mapa/MarcadorPersonalizado';
 import { normalizarEstadoPedido } from '../../lib/estadoPedido';
+import {
+  ALIAS_TRANSFERENCIA,
+  CUENTA_TRANSFERENCIA,
+  TITULAR_TRANSFERENCIA,
+  WHATSAPP_LOCAL,
+} from '../../lib/datosTransferencia';
 
 const marcadorCasa = require('../../assets/iconos/casa.png');
 const marcadorRepartidor = require('../../assets/icon.png');
@@ -135,7 +142,7 @@ export default function PantallaSeguimiento(props: any) {
   const { perfil, sesion, esAdministrador, cargando: cargandoAuth } = tiendaAutenticacion();
   const insets = useSafeAreaInsets();
   const responsive = useResponsive();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
 
   const colores = useColores();
   const estilos = useMemo(() => crearEstilos(colores), [colores]);
@@ -163,6 +170,8 @@ export default function PantallaSeguimiento(props: any) {
   const [noAutorizado, setNoAutorizado] = useState(false);
 
   const [mostrarContactoSheet, setMostrarContactoSheet] = useState(false);
+  const [mostrarModalPagoPendiente, setMostrarModalPagoPendiente] = useState(false);
+  const [datoPagoCopiado, setDatoPagoCopiado] = useState<'alias' | 'cbu' | null>(null);
 
   const [subtotal, setSubtotal] = useState(0);
   const [descuentoNivel, setDescuentoNivel] = useState(0);
@@ -457,6 +466,66 @@ export default function PantallaSeguimiento(props: any) {
     if (p.metodo_pago === 'efectivo') {
       if (p.monto_pago !== undefined && p.monto_pago !== null) setMontoPago(p.monto_pago);
       if (p.vuelto !== undefined && p.vuelto !== null) setVuelto(p.vuelto);
+    }
+  };
+
+  const abrirModalPagoPendiente = () => {
+    setDatoPagoCopiado(null);
+    setMostrarModalPagoPendiente(true);
+  };
+
+  const cerrarModalPagoPendiente = () => {
+    setMostrarModalPagoPendiente(false);
+    setDatoPagoCopiado(null);
+  };
+
+  const copiarDatoPago = async (dato: 'alias' | 'cbu') => {
+    const valor =
+      dato === 'alias'
+        ? ALIAS_TRANSFERENCIA
+        : CUENTA_TRANSFERENCIA.replace(/^CBU:\s*/i, '').trim();
+
+    try {
+      await Clipboard.setStringAsync(valor);
+      setDatoPagoCopiado(dato);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
+    } catch (error) {
+      console.error('No se pudo copiar el dato de transferencia:', error);
+      Alert.alert('No se pudo copiar', 'Podés seleccionar el dato y copiarlo manualmente.');
+    }
+  };
+
+  const abrirMercadoPago = async () => {
+    const schemes = ['mercadopago://', 'mercadopago.com.ar://', 'mp://', 'mercadopago://home'];
+    for (const scheme of schemes) {
+      try {
+        if (await Linking.canOpenURL(scheme)) {
+          await Linking.openURL(scheme);
+          return;
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    try {
+      await Linking.openURL('https://www.mercadopago.com.ar/');
+    } catch (error) {
+      console.error('No se pudo abrir Mercado Pago:', error);
+      Alert.alert('No se pudo abrir Mercado Pago', 'Podés continuar la transferencia desde tu aplicación bancaria.');
+    }
+  };
+
+  const avisarTransferenciaPorWhatsApp = async () => {
+    const importe = pedido?.total != null ? ` por ${formatearPrecio(pedido.total)}` : '';
+    const texto = `Hola! Te envío el comprobante de transferencia${importe} del pedido #${pedido?.id}.`;
+    const url = `https://wa.me/${WHATSAPP_LOCAL}?text=${encodeURIComponent(texto)}`;
+
+    try {
+      await Linking.openURL(url);
+    } catch (error) {
+      console.error('No se pudo abrir WhatsApp para enviar el comprobante:', error);
+      Alert.alert('No se pudo abrir WhatsApp', 'Podés enviarle un mensaje al local por otro medio.');
     }
   };
 
@@ -817,10 +886,22 @@ export default function PantallaSeguimiento(props: any) {
     { key: 'entregado', label: 'Entregado', icono: 'home-outline' },
   ];
 
-  const estadoActual = pedido?.estado || 'pendiente';
+  const pagoTransferenciaPendiente =
+    pedido?.metodo_pago?.trim().toLowerCase() === 'transferencia' &&
+    (pedido.estado === 'pendiente' || pedido.estado === 'pago_pendiente');
+  const puedeRetomarPago = pagoTransferenciaPendiente && !esAdministrador;
+  const estadoActual = pagoTransferenciaPendiente ? 'pago_pendiente' : pedido?.estado || 'pendiente';
   const indiceActual = Math.max(0, estados.findIndex((e) => e.key === estadoActual));
 
-  const estadoColor = (estado: string) => ESTADO_COLORES[estado] || colores.textSecondary;
+  const estadoColor = (estado: string) =>
+    estado === 'pago_pendiente' ? colores.warning : ESTADO_COLORES[estado] || colores.textSecondary;
+
+  useEffect(() => {
+    if (!pagoTransferenciaPendiente) {
+      setMostrarModalPagoPendiente(false);
+      setDatoPagoCopiado(null);
+    }
+  }, [pagoTransferenciaPendiente]);
 
   const destinoCliente = {
     latitude: pedido?.lat_cliente ?? UBICACION_KRUSTY.latitude + 0.01,
@@ -1354,6 +1435,117 @@ export default function PantallaSeguimiento(props: any) {
           </Text>
         </Animated.View>
 
+        {puedeRetomarPago && (
+          <Animated2.View
+            entering={FadeInDown.delay(80)}
+            style={{
+              marginHorizontal: padding,
+              marginTop: 14,
+              padding: isTablet ? 20 : 16,
+              borderRadius: isTablet ? 20 : 16,
+              borderWidth: 1,
+              borderColor: colores.warning + '45',
+              backgroundColor: colores.warning + '14',
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+              <View
+                style={{
+                  width: isTablet ? 44 : 40,
+                  height: isTablet ? 44 : 40,
+                  borderRadius: isTablet ? 22 : 20,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colores.warning + '20',
+                }}
+              >
+                <Ionicons name="card-outline" size={isTablet ? 22 : 20} color={colores.warning} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: infoTituloSize,
+                    color: colores.text,
+                    fontWeight: '700',
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  ¿Querés retomar el pago?
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.regular,
+                    fontSize: headerSubtitleSize,
+                    lineHeight: headerSubtitleSize * 1.4,
+                    color: colores.textSecondary,
+                    marginTop: 4,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Tu pedido está guardado. Podés volver a consultar los datos para transferir.
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={abrirModalPagoPendiente}
+              activeOpacity={0.85}
+              style={{
+                marginTop: 14,
+                borderRadius: 14,
+                overflow: 'hidden',
+              }}
+            >
+              <LinearGradient
+                colors={[colores.accent, colores.accentSecondary]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  minHeight: isTablet ? 58 : 54,
+                  paddingHorizontal: 16,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <Ionicons name="card-outline" size={20} color="#FFF" />
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: isTablet ? 16 : 14,
+                    lineHeight: isTablet ? 22 : 20,
+                    color: '#FFF',
+                    fontWeight: '700',
+                    includeFontPadding: true,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Ver datos y continuar
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <Text
+              style={{
+                fontFamily: FUENTES.regular,
+                fontSize: isSmallPhone ? 11 : 12,
+                lineHeight: isSmallPhone ? 15 : 17,
+                color: colores.textSecondary,
+                marginTop: 10,
+                textAlign: 'center',
+                includeFontPadding: false,
+              }}
+              allowFontScaling={false}
+            >
+              Si ya transferiste, no vuelvas a pagar; esperá la validación del comprobante.
+            </Text>
+          </Animated2.View>
+        )}
+
         {/* ✅ TIMELINE */}
         <Animated.View
           style={[
@@ -1812,6 +2004,368 @@ export default function PantallaSeguimiento(props: any) {
 
         <View style={{ height: 20 }} />
       </ScrollView>
+
+      {/* MODAL PARA RETOMAR TRANSFERENCIA */}
+      <Modal
+        visible={mostrarModalPagoPendiente}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={cerrarModalPagoPendiente}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.68)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={cerrarModalPagoPendiente}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar instrucciones de transferencia"
+          />
+          <View
+            style={{
+              width: Math.min(width - 32, 460),
+              maxHeight: height * 0.86,
+              borderRadius: 22,
+              backgroundColor: colores.surface,
+              overflow: 'hidden',
+            }}
+          >
+            <LinearGradient
+              colors={[colores.accent, colores.accentSecondary]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                minHeight: 72,
+                paddingHorizontal: 18,
+                paddingVertical: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <Ionicons name="card-outline" size={28} color="#FFF" />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: 17,
+                    lineHeight: 22,
+                    color: '#FFF',
+                    fontWeight: '700',
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Retomar transferencia
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.regular,
+                    fontSize: 12,
+                    lineHeight: 16,
+                    color: 'rgba(255,255,255,0.88)',
+                    marginTop: 2,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Pedido #{pedido?.id}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={cerrarModalPagoPendiente}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+              >
+                <Ionicons name="close" size={24} color="#FFF" />
+              </TouchableOpacity>
+            </LinearGradient>
+
+            <ScrollView
+              style={{ maxHeight: height * 0.72 }}
+              contentContainerStyle={{ padding: 18 }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text
+                style={{
+                  fontFamily: FUENTES.regular,
+                  fontSize: 13,
+                  lineHeight: 19,
+                  color: colores.textSecondary,
+                  textAlign: 'center',
+                  marginBottom: 14,
+                  includeFontPadding: false,
+                }}
+                allowFontScaling={false}
+              >
+                {pedido?.total != null
+                  ? 'Transferí el importe exacto con estos datos. El pago se confirmará cuando validemos el comprobante.'
+                  : 'No pudimos recuperar el importe de este pedido. Contactá al local antes de realizar la transferencia.'}
+              </Text>
+
+              <View
+                style={{
+                  alignItems: 'center',
+                  padding: 14,
+                  marginBottom: 14,
+                  borderRadius: 14,
+                  backgroundColor: colores.accent + '12',
+                  borderWidth: 1,
+                  borderColor: colores.accent + '30',
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: FUENTES.regular,
+                    fontSize: 11,
+                    color: colores.textSecondary,
+                    letterSpacing: 0.6,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  TOTAL DEL PEDIDO
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: 27,
+                    lineHeight: 34,
+                    color: colores.accent,
+                    fontWeight: '700',
+                    marginTop: 3,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  {pedido?.total != null ? formatearPrecio(pedido.total) : 'No disponible'}
+                </Text>
+              </View>
+
+              <View
+                style={{
+                  padding: 12,
+                  marginBottom: 10,
+                  borderRadius: 12,
+                  backgroundColor: colores.surfaceHover,
+                  borderWidth: 1,
+                  borderColor: colores.border,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: FUENTES.regular,
+                    fontSize: 11,
+                    color: colores.textSecondary,
+                    marginBottom: 3,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  TITULAR
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: 14,
+                    lineHeight: 19,
+                    color: colores.text,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  {TITULAR_TRANSFERENCIA}
+                </Text>
+              </View>
+
+              {([
+                { id: 'alias', label: 'ALIAS', value: ALIAS_TRANSFERENCIA },
+                {
+                  id: 'cbu',
+                  label: 'CBU / CVU',
+                  value: CUENTA_TRANSFERENCIA.replace(/^CBU:\s*/i, ''),
+                },
+              ] as const).map((dato) => (
+                <View
+                  key={dato.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: 12,
+                    marginBottom: 10,
+                    borderRadius: 12,
+                    backgroundColor: colores.surfaceHover,
+                    borderWidth: 1,
+                    borderColor: colores.border,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontFamily: FUENTES.regular,
+                        fontSize: 10,
+                        color: colores.textSecondary,
+                        marginBottom: 3,
+                        includeFontPadding: false,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      {dato.label}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: dato.id === 'cbu' ? FUENTES.mono : FUENTES.display,
+                        fontSize: dato.id === 'cbu' ? 12 : 15,
+                        lineHeight: 19,
+                        color: colores.accent,
+                        fontWeight: '700',
+                        includeFontPadding: false,
+                      }}
+                      allowFontScaling={false}
+                      selectable
+                    >
+                      {dato.value}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => copiarDatoPago(dato.id)}
+                    style={{
+                      minWidth: 64,
+                      minHeight: 40,
+                      paddingHorizontal: 8,
+                      borderRadius: 10,
+                      backgroundColor: colores.accent + '12',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Copiar ${dato.label}`}
+                  >
+                    <Ionicons
+                      name={datoPagoCopiado === dato.id ? 'checkmark' : 'copy-outline'}
+                      size={16}
+                      color={datoPagoCopiado === dato.id ? colores.success : colores.accent}
+                    />
+                    <Text
+                      style={{
+                        fontFamily: FUENTES.display,
+                        fontSize: 10,
+                        color: datoPagoCopiado === dato.id ? colores.success : colores.accent,
+                        marginTop: 2,
+                        includeFontPadding: false,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      {datoPagoCopiado === dato.id ? 'Copiado' : 'Copiar'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              <TouchableOpacity
+                onPress={abrirMercadoPago}
+                activeOpacity={0.85}
+                style={{
+                  minHeight: 50,
+                  marginTop: 4,
+                  borderRadius: 12,
+                  backgroundColor: colores.accent,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <Ionicons name="open-outline" size={19} color="#FFF" />
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: 14,
+                    color: '#FFF',
+                    fontWeight: '700',
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Abrir Mercado Pago
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={avisarTransferenciaPorWhatsApp}
+                activeOpacity={0.85}
+                style={{
+                  minHeight: 50,
+                  marginTop: 9,
+                  borderRadius: 12,
+                  backgroundColor: '#25D366',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <Ionicons name="logo-whatsapp" size={19} color="#FFF" />
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: 14,
+                    color: '#FFF',
+                    fontWeight: '700',
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Avisar por WhatsApp
+                </Text>
+              </TouchableOpacity>
+
+              <Text
+                style={{
+                  fontFamily: FUENTES.regular,
+                  fontSize: 11,
+                  lineHeight: 16,
+                  color: colores.textSecondary,
+                  textAlign: 'center',
+                  marginTop: 10,
+                  includeFontPadding: false,
+                }}
+                allowFontScaling={false}
+              >
+                WhatsApp abrirá un mensaje listo. Adjuntá el comprobante antes de enviarlo. Si ya transferiste, no vuelvas a pagar hasta que validemos el pago.
+              </Text>
+
+              <TouchableOpacity
+                onPress={cerrarModalPagoPendiente}
+                activeOpacity={0.75}
+                style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 12, marginTop: 2 }}
+              >
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: 13,
+                    color: colores.textSecondary,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Volver al seguimiento
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       {/* BOTTOM SHEET DE CONTACTO */}
       <Modal

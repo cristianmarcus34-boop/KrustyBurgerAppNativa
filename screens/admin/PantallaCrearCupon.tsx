@@ -8,7 +8,6 @@ import {
     TouchableOpacity,
     TextInput,
     Switch,
-    Alert,
     ActivityIndicator,
     useWindowDimensions,
     KeyboardAvoidingView,
@@ -22,7 +21,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colores } from '../../lib/colores';
 import { cuponService } from '../../lib/cupones/cuponService';
 import { TipoCupon } from '../../lib/cupones/cuponTypes';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 import {
     formatearDescuento,
     colorPorTipo,

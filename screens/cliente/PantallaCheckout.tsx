@@ -10,7 +10,6 @@ import {
     Modal,
     Animated,
     ActivityIndicator,
-    Alert,
     Linking,
     useWindowDimensions,
     Platform,
@@ -41,9 +40,15 @@ import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { useColores, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import { servicioEnvios } from '../../lib/servicioEnvios';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 import { UbicacionGuardada } from '../../lib/tipos';
 import { formatearPrecio } from '../../lib/formateador';
+import {
+    ALIAS_TRANSFERENCIA,
+    CUENTA_TRANSFERENCIA,
+    TITULAR_TRANSFERENCIA,
+    WHATSAPP_LOCAL,
+} from '../../lib/datosTransferencia';
 import { useBeneficios } from '../../hooks/useBeneficios';
 import { cuponService } from '../../lib/cupones/cuponService';
 import { calcularResumenPedido } from '../../services/servicioPreciosPedido';
@@ -298,11 +303,6 @@ const calcularTamanosCheckout = (
         beneficioTagTextSize, beneficioTagIconSize, beneficioTagPaddingH, beneficioTagPaddingV, beneficioTagRadius,
     };
 };
-
-const TITULAR_TRANSFERENCIA = 'Cristian Alejandro Marcus';
-const ALIAS_TRANSFERENCIA = 'krustyburger2026';
-const CUENTA_TRANSFERENCIA = 'CBU: 0000003100088376133432';
-const WHATSAPP_LOCAL = '5491138305837';
 
 type ModoDireccion = 'vista' | 'texto' | 'formulario';
 

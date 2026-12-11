@@ -2,8 +2,9 @@
 import React, { useState } from 'react';
 import {
     View, Text, StyleSheet, Modal, TouchableOpacity, TextInput,
-    ActivityIndicator, ScrollView, Switch, Alert,
+    ActivityIndicator, ScrollView, Switch,
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system';

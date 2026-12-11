@@ -8,7 +8,6 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     RefreshControl,
-    Alert,
     useWindowDimensions,
     Modal,
     TextInput,
@@ -27,7 +26,7 @@ import {
     iconoPorTipo,
     validarCuponActivo
 } from '../../lib/cupones/cuponUtils';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 import CuponQRGenerator from '../../screens/admin/CuponQRGenerator';
 import { supabase } from '../../lib/supabase';
 

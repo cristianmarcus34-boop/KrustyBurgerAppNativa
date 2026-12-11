@@ -9,11 +9,11 @@ import {
     TextInput,
     ActivityIndicator,
     Image,
-    Alert,
     KeyboardAvoidingView,
     Platform,
     useWindowDimensions,
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';

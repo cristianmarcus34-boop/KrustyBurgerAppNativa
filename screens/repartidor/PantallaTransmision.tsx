@@ -10,7 +10,6 @@ import {
   Modal,
   RefreshControl,
   Animated,
-  Alert,
   Image,
   Linking,
   Platform,
@@ -43,7 +42,7 @@ import { useTema, useColores, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import { formatearPrecio } from '../../lib/formateador';
 import { notificacionService } from '../../services/notificacionService';
-import { useToast, Toast } from '../../components/Toast';
+import { useToast, Toast, AppAlert as Alert } from '../../components/Toast';
 import {
   detenerSeguimientoUbicacionEnSegundoPlano,
   iniciarSeguimientoUbicacionEnSegundoPlano,

@@ -1,10 +1,11 @@
 // screens/auth/PantallaNuevaContrasena.tsx - V4 (PKCE + logout delegado a App)
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-    View, Text, TextInput, TouchableOpacity, StyleSheet, Alert,
+    View, Text, TextInput, TouchableOpacity, StyleSheet,
     ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
     Animated, useWindowDimensions,
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';

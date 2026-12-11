@@ -11,7 +11,6 @@ import {
   Animated,
   RefreshControl,
   TextInput,
-  Alert,
   ActivityIndicator,
   Image,
   Linking,
@@ -21,6 +20,7 @@ import {
   UIManager,
   useWindowDimensions,
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';

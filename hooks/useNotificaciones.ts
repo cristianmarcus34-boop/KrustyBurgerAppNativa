@@ -1,6 +1,7 @@
 // hooks/useNotificaciones.ts
 import { useEffect, useState, useCallback } from 'react';
-import { Alert, Linking, AppState } from 'react-native';
+import { Linking, AppState } from 'react-native';
+import { AppAlert as Alert } from '../components/Toast';
 import { useFocusEffect } from '@react-navigation/native';
 import { notificacionService } from '../services/notificacionService';
 import { tiendaAutenticacion } from '../stores/tiendaAutenticacion';

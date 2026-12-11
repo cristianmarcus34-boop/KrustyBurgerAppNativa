@@ -1,11 +1,11 @@
 // screens/admin/PantallaGestionClientes.tsx
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
-    View, Text, StyleSheet, FlatList, TouchableOpacity,
-    Alert, Modal, TextInput, ScrollView,
+    View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, ScrollView,
     Animated, RefreshControl, ActivityIndicator,
     useWindowDimensions,
 } from 'react-native';
+import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
