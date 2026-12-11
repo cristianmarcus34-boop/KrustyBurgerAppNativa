@@ -39,7 +39,6 @@ import { useColores, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import {
   Shadows,
-  GLASS,
   getTypographyProporcional,
 } from '../../lib/colores';
 import { servicioEnvios } from '../../lib/servicioEnvios';
@@ -1089,9 +1088,20 @@ export default function PantallaCarrito(props: any) {
               paddingTop: insets.top + tamanos.headerPaddingTop,
               paddingHorizontal: padding,
               paddingBottom: tamanos.headerPaddingBottom,
+              borderBottomLeftRadius: 28,
+              borderBottomRightRadius: 28,
+              overflow: 'hidden',
+              elevation: 5,
             },
           ]}
         >
+          <LinearGradient
+            colors={['#17191F', '#252A33']}
+            style={StyleSheet.absoluteFill}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            pointerEvents="none"
+          />
           <TouchableOpacity
             onPress={() => props.navigation.goBack()}
             style={[
@@ -1100,17 +1110,17 @@ export default function PantallaCarrito(props: any) {
                 width: tamanos.backButtonSize,
                 height: tamanos.backButtonSize,
                 borderRadius: tamanos.backButtonSize / 2,
-                backgroundColor: GLASS.light.background,
-                borderColor: colores.border,
+                backgroundColor: 'rgba(255,255,255,0.16)',
+                borderColor: 'rgba(255,255,255,0.28)',
               },
             ]}
             activeOpacity={0.7}
             hitSlop={8}
           >
-            <Ionicons name="arrow-back" size={tamanos.backIconSize} color={colores.text} />
+            <Ionicons name="arrow-back" size={tamanos.backIconSize} color="#FFF" />
           </TouchableOpacity>
           <Text
-            style={[estilos.headerTitleMini, { fontSize: tamanos.tituloSize, color: colores.text }]}
+            style={[estilos.headerTitleMini, { fontSize: tamanos.tituloSize, color: '#FFF' }]}
             allowFontScaling={false}
           >
             Carrito
@@ -1256,9 +1266,20 @@ export default function PantallaCarrito(props: any) {
             paddingBottom: tamanos.headerPaddingBottom,
             opacity: fadeAnim,
             transform: [{ translateY: slideUpAnim }],
+            borderBottomLeftRadius: 28,
+            borderBottomRightRadius: 28,
+            overflow: 'hidden',
+            elevation: 5,
           },
         ]}
       >
+        <LinearGradient
+          colors={['#17191F', '#252A33']}
+          style={StyleSheet.absoluteFill}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          pointerEvents="none"
+        />
         <TouchableOpacity
           onPress={() => props.navigation.goBack()}
           style={[
@@ -1267,25 +1288,25 @@ export default function PantallaCarrito(props: any) {
               width: tamanos.backButtonSize,
               height: tamanos.backButtonSize,
               borderRadius: tamanos.backButtonSize / 2,
-              backgroundColor: GLASS.light.background,
-              borderColor: colores.border,
+              backgroundColor: 'rgba(255,255,255,0.16)',
+              borderColor: 'rgba(255,255,255,0.28)',
             },
           ]}
           activeOpacity={0.7}
           hitSlop={8}
         >
-          <Ionicons name="arrow-back" size={tamanos.backIconSize} color={colores.text} />
+          <Ionicons name="arrow-back" size={tamanos.backIconSize} color="#FFF" />
         </TouchableOpacity>
 
         <View style={estilos.headerTitleBlock}>
           <Text
-            style={[estilos.headerTitle, { fontSize: tamanos.tituloSize, color: colores.text }]}
+            style={[estilos.headerTitle, { fontSize: tamanos.tituloSize, color: '#FFF' }]}
             allowFontScaling={false}
             numberOfLines={1}
           >
             Carrito
           </Text>
-          <Text style={[estilos.headerSubtitle, { color: colores.textSecondary, fontSize: tamanos.subtituloSize }]} allowFontScaling={false}>
+          <Text style={[estilos.headerSubtitle, { color: 'rgba(255,255,255,0.78)', fontSize: tamanos.subtituloSize }]} allowFontScaling={false}>
             {totalProductos} {totalProductos === 1 ? 'producto' : 'productos'}
           </Text>
         </View>
@@ -1301,14 +1322,14 @@ export default function PantallaCarrito(props: any) {
               width: tamanos.backButtonSize,
               height: tamanos.backButtonSize,
               borderRadius: tamanos.backButtonSize / 2,
-              backgroundColor: colores.accent + '10',
-              borderColor: colores.accent + '25',
+              backgroundColor: 'rgba(255,255,255,0.16)',
+              borderColor: 'rgba(255,255,255,0.28)',
             },
           ]}
           activeOpacity={0.7}
           hitSlop={8}
         >
-          <Ionicons name="trash-outline" size={tamanos.backIconSize} color={colores.accent} />
+          <Ionicons name="trash-outline" size={tamanos.backIconSize} color="#FFF" />
         </TouchableOpacity>
       </Animated.View>
 
@@ -1807,11 +1828,11 @@ export default function PantallaCarrito(props: any) {
                   pointerEvents="none"
                 />
 
-                <Ionicons name="cart" size={tamanos.checkoutIconSize} color={colores.text} />
+                <Ionicons name="cart" size={tamanos.checkoutIconSize} color="#FFF" />
                 <Text
                   style={[
                     estilos.checkoutButtonText,
-                    { fontSize: tamanos.checkoutTextSize, color: colores.text },
+                    { fontSize: tamanos.checkoutTextSize, color: '#FFF' },
                   ]}
                   allowFontScaling={false}
                 >
@@ -1821,18 +1842,18 @@ export default function PantallaCarrito(props: any) {
                   style={[
                     estilos.checkoutPrice,
                     {
-                      backgroundColor: colores.text + '18',
+                      backgroundColor: 'rgba(255,255,255,0.16)',
                       paddingHorizontal: tamanos.checkoutPricePaddingH,
                       paddingVertical: tamanos.checkoutPricePaddingV,
                       borderRadius: tamanos.checkoutPriceRadius,
-                      borderColor: colores.text + '15',
+                      borderColor: 'rgba(255,255,255,0.22)',
                     },
                   ]}
                 >
                   <Text
                     style={[
                       estilos.checkoutPriceText,
-                      { fontSize: tamanos.checkoutPriceTextSize, color: colores.text },
+                      { fontSize: tamanos.checkoutPriceTextSize, color: '#FFF' },
                     ]}
                     allowFontScaling={false}
                   >
@@ -2374,14 +2395,14 @@ const crearEstilos = (colores: PaletaTema) =>
     headerTitleBlock: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     headerTitle: {
       fontFamily: FUENTES.display,
-      fontWeight: '400',
-      letterSpacing: -0.2,
+      fontWeight: '800',
+      letterSpacing: 0.15,
       includeFontPadding: false,
     },
     headerTitleMini: {
       fontFamily: FUENTES.display,
-      fontWeight: '400',
-      letterSpacing: -0.2,
+      fontWeight: '800',
+      letterSpacing: 0.15,
       includeFontPadding: false,
     },
     headerSubtitle: {

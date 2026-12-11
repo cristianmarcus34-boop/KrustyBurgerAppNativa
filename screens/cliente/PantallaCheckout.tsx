@@ -180,27 +180,27 @@ const calcularTamanosCheckout = (
     const sectionIconSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 16 : 18;
     const sectionIconContainer = isDesktop ? 40 : isTablet ? 38 : isSmallPhone ? 32 : 36;
     const sectionTitleSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 16 : 18;
-    const sectionSubtitleSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 11 : 12;
-    const sectionMarginTop = isDesktop ? 24 : isTablet ? 22 : isSmallPhone ? 16 : 18;
+    const sectionSubtitleSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
+    const sectionMarginTop = isDesktop ? 28 : isTablet ? 25 : isSmallPhone ? 18 : 22;
     const sectionAccentWidth = 4;
     const sectionAccentHeight = isDesktop ? 38 : isTablet ? 36 : isSmallPhone ? 30 : 34;
-    const cardPadding = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 14 : 16;
-    const cardRadius = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 12 : 14;
-    const cardMarginBottom = isDesktop ? 16 : isTablet ? 14 : isSmallPhone ? 10 : 12;
+    const cardPadding = isDesktop ? 24 : isTablet ? 21 : isSmallPhone ? 16 : 19;
+    const cardRadius = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 16 : 18;
+    const cardMarginBottom = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 13 : 16;
     const inputSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 13 : 13.5;
     const inputPaddingH = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 12 : 14;
     const inputPaddingV = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 12;
     const inputIconSize = isDesktop ? 20 : isTablet ? 19 : isSmallPhone ? 16 : 17;
-    const inputMinHeight = isDesktop ? 54 : isTablet ? 52 : isSmallPhone ? 46 : 48;
-    const inputRadius = isDesktop ? 14 : isSmallPhone ? 10 : 12;
+    const inputMinHeight = isDesktop ? 58 : isTablet ? 56 : isSmallPhone ? 50 : 52;
+    const inputRadius = isDesktop ? 16 : isSmallPhone ? 12 : 14;
     const inputLabelSize = isDesktop ? 12 : isTablet ? 11 : isSmallPhone ? 10 : 11;
-    const optionPadding = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 12 : 14;
-    const optionRadius = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 12;
+    const optionPadding = isDesktop ? 20 : isTablet ? 18 : isSmallPhone ? 14 : 16;
+    const optionRadius = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 12 : 14;
     const optionIconSize = isDesktop ? 24 : isTablet ? 22 : isSmallPhone ? 18 : 20;
     const optionTextSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12 : 13;
     const optionPriceSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 11 : 12;
     const direccionPadding = isDesktop ? 16 : isTablet ? 14 : isSmallPhone ? 10 : 12;
-    const direccionRadius = isDesktop ? 14 : isTablet ? 12 : isSmallPhone ? 10 : 12;
+    const direccionRadius = isDesktop ? 16 : isTablet ? 14 : isSmallPhone ? 12 : 14;
     const direccionLabelSize = isDesktop ? 13 : isTablet ? 12 : isSmallPhone ? 10 : 11;
     const direccionTextSize = isDesktop ? 15 : isTablet ? 14 : isSmallPhone ? 12 : 13;
     const direccionBadgeSize = isDesktop ? 11 : isTablet ? 10 : isSmallPhone ? 9 : 10;
@@ -223,7 +223,7 @@ const calcularTamanosCheckout = (
     const resumenValorSize = isDesktop ? 14 : isTablet ? 13 : isSmallPhone ? 12 : 13;
     const totalTextSize = isDesktop ? 17 : isTablet ? 16 : isSmallPhone ? 14 : 15;
     const totalPriceSize = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 18 : 20;
-    const botonPaddingV = isDesktop ? 18 : isTablet ? 16 : isSmallPhone ? 14 : 15;
+    const botonPaddingV = isDesktop ? 22 : isTablet ? 21 : isSmallPhone ? 18 : 20;
     const botonRadius = isDesktop ? 16 : isSmallPhone ? 12 : 14;
     const botonTextSize = isDesktop ? 16 : isTablet ? 15 : isSmallPhone ? 14 : 15;
     const botonIconSize = isDesktop ? 22 : isTablet ? 20 : isSmallPhone ? 18 : 20;
@@ -350,17 +350,27 @@ const construirColores = (colores: PaletaTema) => ({
     text: colores.text,
     textSec: colores.textSecondary,
     textTer: colores.textTertiary,
-    accent: colores.accent,
-    accentSoft: colores.accent + '12',
-    accentBorder: colores.accent + '25',
-    accentSecondary: colores.accentSecondary || colores.accent,
+    accent: '#D71920',
+    accentSoft: '#D7192012',
+    accentBorder: '#D7192028',
+    accentSecondary: '#A80F17',
+    accentPanel: '#D719200C',
+    accentPanelBorder: '#D7192028',
+    secondaryPanel: colores.surface,
+    secondaryPanelBorder: colores.border,
     success: colores.success,
     successSoft: colores.success + '12',
     successBorder: colores.success + '25',
     info: colores.info,
     infoSoft: colores.info + '12',
     infoBorder: colores.info + '25',
+    infoPanel: colores.surface,
+    infoPanelBorder: colores.border,
+    purplePanel: colores.surface,
+    purplePanelBorder: colores.border,
     warning: colores.warning,
+    warningPanel: colores.warning + '18',
+    warningPanelBorder: colores.warning + '45',
     danger: colores.danger,
 });
 
@@ -496,7 +506,8 @@ const SectionHeader: React.FC<{
                     style={{
                         fontFamily: FUENTES.regular,
                         fontSize: tamanos.sectionSubtitleSize,
-                        color: C.textTer,
+                        color: C.textSec,
+                        fontWeight: '500',
                         marginTop: 2,
                         includeFontPadding: false,
                         lineHeight: tamanos.sectionSubtitleSize * 1.3,
@@ -664,13 +675,6 @@ export default function PantallaCheckout(props: any) {
             );
         }
     }, [sesion, cargandoAuth]);
-
-    useEffect(() => {
-        if (pedidoIdTransferencia !== null) {
-            setMostrarModalTransferencia(true);
-            setMostrarModalExito(false); // ✅ cierra el modal de éxito si quedó abierto
-        }
-    }, [pedidoIdTransferencia]);
 
     useEffect(() => {
         shineX.value = withRepeat(withTiming(1, { duration: 2200 }), -1, false);
@@ -1313,21 +1317,6 @@ export default function PantallaCheckout(props: any) {
             console.warn('⚠️ Error notificando admins (no rompe el flujo):', err);
         }
 
-        // ✅ Notificar al cliente
-        try {
-            await notificacionService.enviarNotificacionAUsuario(
-                perfil.id,
-                'pedido exitoso',
-                'mmm sacrileegioozo 🍩',
-                'pedido',
-                undefined,
-                undefined,
-                { pedidoId, destino: 'Pedidos' },
-            );
-        } catch (err) {
-            console.warn('⚠️ Error notificando al cliente (no rompe el flujo):', err);
-        }
-
         // ✅ Finalizar cupón
         if (cuponAplicado?.id && perfil?.id) {
             try {
@@ -1367,6 +1356,8 @@ export default function PantallaCheckout(props: any) {
 
         if (metodoPagoAlCrear === 'transferencia') {
             setCargando(false);
+            setMostrarModalExito(false);
+            setMostrarModalTransferencia(true);
             setPedidoIdTransferencia(pedidoId);
             return;
         }
@@ -1493,33 +1484,21 @@ export default function PantallaCheckout(props: any) {
                 end={{ x: 1, y: 1 }}
             />
 
-            {/* HEADER FLOTANTE */}
-            <View
-                style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    zIndex: 10,
-                    elevation: 10,
-                }}
-                pointerEvents="box-none"
-            >
+            {/* HEADER CHECKOUT */}
+            <View style={{ position: 'relative' }}>
                 <LinearGradient
-                    colors={[C.accent, C.accentSecondary]}
-                    style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: insets.top + tamanos.headerTopPadding + 180,
-                        borderBottomLeftRadius: 28,
-                        borderBottomRightRadius: 28,
-                        shadowColor: '#000',
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.15,
-                        shadowRadius: 12,
-                    }}
+                    colors={['#17191F', '#252A33']}
+                    style={[
+                        StyleSheet.absoluteFill,
+                        {
+                            borderBottomLeftRadius: 30,
+                            borderBottomRightRadius: 30,
+                            shadowColor: '#000',
+                            shadowOffset: { width: 0, height: 4 },
+                            shadowOpacity: 0.22,
+                            shadowRadius: 18,
+                        },
+                    ]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                 />
@@ -1557,26 +1536,13 @@ export default function PantallaCheckout(props: any) {
                         estilos.stepsContainer,
                         {
                             paddingHorizontal: tamanos.paddingHorizontal,
-                            paddingTop: 12,
-                            paddingBottom: 20,
+                            paddingTop: 16,
+                            paddingBottom: 22,
                         },
                     ]}
                 >
                     <StepsBar pasoActual={1} tamanos={tamanos} C={C} />
                 </View>
-            </View>
-
-            <View
-                style={[
-                    estilos.stepsContainer,
-                    {
-                        paddingHorizontal: tamanos.paddingHorizontal,
-                        paddingTop: 12,
-                        paddingBottom: 20,
-                    },
-                ]}
-            >
-                <StepsBar pasoActual={1} tamanos={tamanos} C={C} />
             </View>
 
             <ScrollView
@@ -1586,8 +1552,8 @@ export default function PantallaCheckout(props: any) {
                     estilos.scroll,
                     {
                         paddingHorizontal: tamanos.paddingHorizontal,
-                        paddingBottom: insets.bottom + 120,
-                        paddingTop: insets.top + tamanos.headerTopPadding + 100 + tamanos.headerBottomPadding + 20,
+                        paddingBottom: insets.bottom + 132,
+                        paddingTop: tamanos.sectionMarginTop + 4,
                     },
                 ]}
             >
@@ -1731,27 +1697,27 @@ export default function PantallaCheckout(props: any) {
                         marginBottom: tamanos.cardMarginBottom,
                     }}
                 >
-                    <SectionHeader
-                        icon="person-outline"
-                        title="Datos de contacto"
-                        subtitle="¿A qué número te avisamos?"
-                        color={C.accent}
-                        tamanos={tamanos}
-                        C={C}
-                    />
-
                     <View
                         style={[
                             estilos.card,
                             {
                                 padding: tamanos.cardPadding,
                                 borderRadius: tamanos.cardRadius,
-                                marginTop: 12,
                                 backgroundColor: colores.surface,
-                                borderColor: colores.border,
+                                borderColor: C.accentPanelBorder,
                             },
                         ]}
                     >
+                        <View style={{ marginBottom: 14 }}>
+                            <SectionHeader
+                                icon="person-outline"
+                                title="Datos de contacto"
+                                subtitle="¿A qué número te avisamos?"
+                                color={C.accent}
+                                tamanos={tamanos}
+                                C={C}
+                            />
+                        </View>
                         <Text
                             style={[estilos.inputLabel, { fontSize: tamanos.inputLabelSize, marginBottom: 6, color: colores.textSecondary }]}
                             allowFontScaling={false}
@@ -1814,22 +1780,33 @@ export default function PantallaCheckout(props: any) {
 
                 {/* 🚚 TIPO DE ENTREGA */}
                 <Animated.View
-                    style={{
-                        opacity: fadeAnim,
-                        transform: [{ translateY: slideUpAnim }],
-                        marginBottom: tamanos.cardMarginBottom,
-                    }}
+                    style={[
+                        {
+                            opacity: fadeAnim,
+                            transform: [{ translateY: slideUpAnim }],
+                            marginBottom: tamanos.cardMarginBottom,
+                        },
+                        estilos.card,
+                        {
+                            padding: tamanos.cardPadding,
+                            borderRadius: Math.max(tamanos.cardRadius, 18),
+                            backgroundColor: C.accentPanel,
+                            borderColor: C.accentPanelBorder,
+                        },
+                    ]}
                 >
-                    <SectionHeader
-                        icon="bicycle-outline"
-                        title="Tipo de entrega"
-                        subtitle="¿Cómo lo querés recibir?"
-                        color={C.accent}
-                        tamanos={tamanos}
-                        C={C}
-                    />
+                    <View style={{ marginBottom: 14 }}>
+                        <SectionHeader
+                            icon="bicycle-outline"
+                            title="Tipo de entrega"
+                            subtitle="¿Cómo lo querés recibir?"
+                            color={C.accent}
+                            tamanos={tamanos}
+                            C={C}
+                        />
+                    </View>
 
-                    <View style={{ gap: isTablet ? 10 : 8, marginTop: 12 }}>
+                    <View style={{ gap: isTablet ? 10 : 8 }}>
                         {tiposEntrega.map((t) => {
                             const isSelected = tipoEntrega === t.id;
                             return (
@@ -1846,7 +1823,7 @@ export default function PantallaCheckout(props: any) {
                                         {
                                             padding: tamanos.optionPadding,
                                             borderRadius: tamanos.optionRadius,
-                                            backgroundColor: isSelected ? C.accentSoft : colores.surface,
+                                            backgroundColor: isSelected ? C.accentSoft : colores.fondo,
                                             borderColor: isSelected ? C.accent : colores.border,
                                             borderWidth: isSelected ? 1.5 : 1,
                                         },
@@ -1860,7 +1837,7 @@ export default function PantallaCheckout(props: any) {
                                                     width: tamanos.optionIconSize + 16,
                                                     height: tamanos.optionIconSize + 16,
                                                     borderRadius: (tamanos.optionIconSize + 16) / 2,
-                                                    backgroundColor: isSelected ? C.accent + '20' : colores.fondo,
+                                                    backgroundColor: isSelected ? C.accent + '20' : colores.surface,
                                                 },
                                             ]}
                                         >
@@ -1886,7 +1863,7 @@ export default function PantallaCheckout(props: any) {
                                                 style={{
                                                     fontFamily: FUENTES.regular,
                                                     fontSize: tamanos.sectionSubtitleSize,
-                                                    color: C.textTer,
+                                                    color: C.textSec,
                                                     marginTop: 2,
                                                     includeFontPadding: false,
                                                 }}
@@ -1900,7 +1877,7 @@ export default function PantallaCheckout(props: any) {
                                                 style={{
                                                     fontFamily: FUENTES.display,
                                                     fontSize: tamanos.optionPriceSize,
-                                                    color: isSelected ? C.accent : C.textTer,
+                                                    color: isSelected ? C.accent : C.textSec,
                                                     includeFontPadding: false,
                                                 }}
                                                 allowFontScaling={false}
@@ -1921,24 +1898,35 @@ export default function PantallaCheckout(props: any) {
                 {/* 📍 DIRECCIÓN */}
                 {tipoEntrega === 'domicilio' && (
                     <Animated.View
-                        style={{
-                            opacity: fadeAnim,
-                            transform: [{ translateY: slideUpAnim }],
-                            marginBottom: tamanos.cardMarginBottom,
-                        }}
+                        style={[
+                            {
+                                opacity: fadeAnim,
+                                transform: [{ translateY: slideUpAnim }],
+                                marginBottom: tamanos.cardMarginBottom,
+                            },
+                            estilos.card,
+                            {
+                                padding: tamanos.cardPadding,
+                                borderRadius: tamanos.cardRadius,
+                                backgroundColor: C.infoPanel,
+                                borderColor: C.infoPanelBorder,
+                            },
+                        ]}
                     >
-                        <SectionHeader
-                            icon="location-outline"
-                            title="Dirección de entrega"
-                            subtitle="¿Dónde te lo llevamos?"
-                            color={C.info}
-                            tamanos={tamanos}
-                            C={C}
-                        />
+                        <View style={{ marginBottom: 14 }}>
+                            <SectionHeader
+                                icon="location-outline"
+                                title="Dirección de entrega"
+                                subtitle="¿Dónde te lo llevamos?"
+                                color={C.info}
+                                tamanos={tamanos}
+                                C={C}
+                            />
+                        </View>
 
                         {modoDireccion === 'vista' && (
                             <>
-                                <View style={{ marginTop: 12, marginBottom: 10 }}>
+                                <View style={{ marginBottom: 10 }}>
                                     <BotonUsarMiUbicacion
                                         onUbicacionObtenida={handleUbicacionActual}
                                         texto="Usar mi ubicación actual"
@@ -1953,7 +1941,7 @@ export default function PantallaCheckout(props: any) {
                                             padding: tamanos.cardPadding,
                                             borderRadius: tamanos.cardRadius,
                                             borderColor: direccionDelPerfil ? C.successBorder : colores.border,
-                                            backgroundColor: direccionDelPerfil ? C.successSoft : colores.surface,
+                                            backgroundColor: direccionDelPerfil ? C.successSoft : colores.fondo,
                                         },
                                     ]}
                                 >
@@ -2067,7 +2055,7 @@ export default function PantallaCheckout(props: any) {
                                                 borderRadius: tamanos.infoEnvioRadius,
                                                 marginTop: 10,
                                                 borderColor: colores.border,
-                                                backgroundColor: colores.surface,
+                                                backgroundColor: colores.fondo,
                                             },
                                         ]}
                                     >
@@ -2167,7 +2155,7 @@ export default function PantallaCheckout(props: any) {
                                                 borderRadius: tamanos.infoEnvioRadius,
                                                 marginTop: 10,
                                                 borderColor: colores.border,
-                                                backgroundColor: colores.surface,
+                                                backgroundColor: colores.fondo,
                                             },
                                         ]}
                                     >
@@ -2658,22 +2646,33 @@ export default function PantallaCheckout(props: any) {
 
                 {/* 💳 MÉTODO DE PAGO */}
                 <Animated.View
-                    style={{
-                        opacity: fadeAnim,
-                        transform: [{ translateY: slideUpAnim }],
-                        marginBottom: tamanos.cardMarginBottom,
-                    }}
+                    style={[
+                        {
+                            opacity: fadeAnim,
+                            transform: [{ translateY: slideUpAnim }],
+                            marginBottom: tamanos.cardMarginBottom,
+                        },
+                        estilos.card,
+                        {
+                            padding: tamanos.cardPadding,
+                            borderRadius: tamanos.cardRadius,
+                            backgroundColor: C.purplePanel,
+                            borderColor: C.purplePanelBorder,
+                        },
+                    ]}
                 >
-                    <SectionHeader
-                        icon="card-outline"
-                        title="Método de pago"
-                        subtitle="¿Cómo vas a pagar?"
-                        color={C.accent}
-                        tamanos={tamanos}
-                        C={C}
-                    />
+                    <View style={{ marginBottom: 14 }}>
+                        <SectionHeader
+                            icon="card-outline"
+                            title="Método de pago"
+                            subtitle="¿Cómo vas a pagar?"
+                            color={colores.morado}
+                            tamanos={tamanos}
+                            C={C}
+                        />
+                    </View>
 
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                         {metodosPago.map((m) => {
                             const isSelected = metodoPago === m.id;
                             return (
@@ -2695,7 +2694,7 @@ export default function PantallaCheckout(props: any) {
                                         {
                                             padding: tamanos.optionPadding,
                                             borderRadius: tamanos.optionRadius,
-                                            backgroundColor: isSelected ? C.accentSoft : colores.surface,
+                                            backgroundColor: isSelected ? C.accentSoft : colores.fondo,
                                             borderColor: isSelected ? C.accent : colores.border,
                                             borderWidth: isSelected ? 1.5 : 1,
                                         },
@@ -2733,7 +2732,7 @@ export default function PantallaCheckout(props: any) {
                                     padding: tamanos.efectivoPadding,
                                     borderRadius: tamanos.efectivoRadius,
                                     marginTop: 10,
-                                    backgroundColor: colores.surface,
+                                    backgroundColor: colores.fondo,
                                     borderColor: colores.border,
                                 },
                             ]}
@@ -2774,7 +2773,7 @@ export default function PantallaCheckout(props: any) {
                                         paddingHorizontal: tamanos.inputPaddingH,
                                         marginTop: 6,
                                         borderColor: mostrarVuelto ? C.successBorder : colores.border,
-                                        backgroundColor: mostrarVuelto ? C.successSoft : colores.fondo,
+                                        backgroundColor: mostrarVuelto ? C.successSoft : colores.surface,
                                     },
                                 ]}
                             >
@@ -2916,27 +2915,66 @@ export default function PantallaCheckout(props: any) {
                         marginBottom: tamanos.cardMarginBottom,
                     }}
                 >
-                    <SectionHeader
-                        icon="create-outline"
-                        title="Notas"
-                        subtitle="¿Algo que debamos saber? (opcional)"
-                        color={C.textSec}
-                        tamanos={tamanos}
-                        C={C}
-                    />
-
                     <View
                         style={[
                             estilos.card,
                             {
                                 padding: tamanos.cardPadding,
                                 borderRadius: tamanos.cardRadius,
-                                marginTop: 12,
-                                backgroundColor: colores.surface,
-                                borderColor: colores.border,
+                                backgroundColor: C.warningPanel,
+                                borderColor: C.warningPanelBorder,
                             },
                         ]}
                     >
+                        <View
+                            style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                marginBottom: 12,
+                                gap: 10,
+                            }}
+                        >
+                            <View
+                                style={{
+                                    width: tamanos.sectionIconContainer,
+                                    height: tamanos.sectionIconContainer,
+                                    borderRadius: tamanos.sectionIconContainer / 2,
+                                    backgroundColor: C.warningPanel,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <Ionicons name="create-outline" size={tamanos.sectionIconSize} color={C.warning} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text
+                                    style={{
+                                        fontFamily: FUENTES.display,
+                                        fontSize: tamanos.sectionTitleSize,
+                                        lineHeight: tamanos.sectionTitleSize * 1.2,
+                                        color: C.text,
+                                        fontWeight: '700',
+                                        includeFontPadding: false,
+                                    }}
+                                    allowFontScaling={false}
+                                >
+                                    Notas para tu pedido
+                                </Text>
+                                <Text
+                                    style={{
+                                        fontFamily: FUENTES.regular,
+                                        fontSize: tamanos.sectionSubtitleSize,
+                                        lineHeight: tamanos.sectionSubtitleSize * 1.3,
+                                        color: C.textSec,
+                                        marginTop: 3,
+                                        includeFontPadding: false,
+                                    }}
+                                    allowFontScaling={false}
+                                >
+                                    Preferencias o indicaciones especiales (opcional)
+                                </Text>
+                            </View>
+                        </View>
                         <TextInput
                             style={[
                                 estilos.textArea,
@@ -2945,9 +2983,9 @@ export default function PantallaCheckout(props: any) {
                                     paddingHorizontal: tamanos.inputPaddingH,
                                     paddingVertical: tamanos.inputPaddingV,
                                     borderRadius: tamanos.inputRadius,
-                                    minHeight: 80,
+                                    minHeight: isSmallPhone ? 88 : 96,
                                     color: colores.text,
-                                    backgroundColor: colores.fondo,
+                                    backgroundColor: colores.surface,
                                     borderColor: colores.border,
                                 },
                             ]}
@@ -2971,27 +3009,27 @@ export default function PantallaCheckout(props: any) {
                         marginBottom: tamanos.cardMarginBottom,
                     }}
                 >
-                    <SectionHeader
-                        icon="bag-handle-outline"
-                        title={`Tu pedido (${elementos.length})`}
-                        subtitle="Productos en el carrito"
-                        color={C.accent}
-                        tamanos={tamanos}
-                        C={C}
-                    />
-
                     <View
                         style={[
                             estilos.card,
                             {
                                 padding: tamanos.cardPadding,
                                 borderRadius: tamanos.cardRadius,
-                                marginTop: 12,
                                 backgroundColor: colores.surface,
-                                borderColor: colores.border,
+                                borderColor: C.secondaryPanelBorder,
                             },
                         ]}
                     >
+                        <View style={{ marginBottom: 14 }}>
+                            <SectionHeader
+                                icon="bag-handle-outline"
+                                title={`Tu pedido (${elementos.length})`}
+                                subtitle="Productos en el carrito"
+                                color={C.warning}
+                                tamanos={tamanos}
+                                C={C}
+                            />
+                        </View>
                         {elementos.map((e, i) => (
                             <View
                                 key={i}
@@ -3057,27 +3095,27 @@ export default function PantallaCheckout(props: any) {
                         marginBottom: tamanos.cardMarginBottom,
                     }}
                 >
-                    <SectionHeader
-                        icon="receipt-outline"
-                        title="Resumen"
-                        subtitle="Detalle de tu pedido"
-                        color={C.accent}
-                        tamanos={tamanos}
-                        C={C}
-                    />
-
                     <View
                         style={[
                             estilos.card,
                             {
                                 padding: tamanos.cardPadding,
                                 borderRadius: tamanos.cardRadius,
-                                marginTop: 12,
-                                backgroundColor: colores.surface,
-                                borderColor: colores.border,
+                                backgroundColor: C.secondaryPanel,
+                                borderColor: C.secondaryPanelBorder,
                             },
                         ]}
                     >
+                        <View style={{ marginBottom: 14 }}>
+                            <SectionHeader
+                                icon="receipt-outline"
+                                title="Resumen"
+                                subtitle="Detalle de tu pedido"
+                                color={C.warning}
+                                tamanos={tamanos}
+                                C={C}
+                            />
+                        </View>
                         <View style={estilos.summaryRow}>
                             <Text
                                 style={{
@@ -3236,7 +3274,7 @@ export default function PantallaCheckout(props: any) {
                             </View>
                         )}
 
-                        <View style={[estilos.summaryRow, estilos.summaryTotal, { borderTopColor: colores.border, marginTop: 10, paddingTop: 10 }]}>
+                        <View style={[estilos.summaryRow, estilos.summaryTotal, { borderColor: C.warningPanelBorder, backgroundColor: C.warningPanel, marginTop: 16, paddingHorizontal: 16, paddingVertical: 15 }]}>
                             <Text
                                 style={{
                                     fontFamily: FUENTES.display,
@@ -3253,7 +3291,7 @@ export default function PantallaCheckout(props: any) {
                                 style={{
                                     fontFamily: FUENTES.display,
                                     fontSize: tamanos.totalPriceSize,
-                                    color: C.accent,
+                                    color: C.warning,
                                     fontWeight: '700',
                                     includeFontPadding: false,
                                 }}
@@ -3276,7 +3314,6 @@ export default function PantallaCheckout(props: any) {
                         style={[
                             estilos.botonConfirmar,
                             {
-                                paddingVertical: tamanos.botonPaddingV,
                                 borderRadius: tamanos.botonRadius,
                                 shadowColor: C.accent,
                             },
@@ -3287,7 +3324,13 @@ export default function PantallaCheckout(props: any) {
                     >
                         <LinearGradient
                             colors={[C.accent, C.accentSecondary]}
-                            style={estilos.botonGradient}
+                            style={[
+                                estilos.botonGradient,
+                                {
+                                    minHeight: isSmallPhone ? 60 : isDesktop ? 68 : isTablet ? 66 : 64,
+                                    paddingVertical: tamanos.botonPaddingV,
+                                },
+                            ]}
                             start={{ x: 0, y: 0 }}
                             end={{ x: 1, y: 0 }}
                         >
@@ -3314,9 +3357,10 @@ export default function PantallaCheckout(props: any) {
                                         style={{
                                             fontFamily: FUENTES.display,
                                             fontSize: tamanos.botonTextSize,
+                                            lineHeight: tamanos.botonTextSize + 6,
                                             color: '#FFF',
                                             fontWeight: '700',
-                                            includeFontPadding: false,
+                                            includeFontPadding: true,
                                         }}
                                         allowFontScaling={false}
                                     >
@@ -3425,6 +3469,8 @@ export default function PantallaCheckout(props: any) {
                         style={{
                             backgroundColor: colores.surface,
                             borderRadius: tamanos.transModalRadius,
+                            borderWidth: 1,
+                            borderColor: colores.border,
                             width: tamanos.transModalWidth,
                             maxWidth: 400,
                             overflow: 'hidden',
@@ -3473,7 +3519,7 @@ export default function PantallaCheckout(props: any) {
                                 }}
                                 allowFontScaling={false}
                             >
-                                Transferí el monto exacto y mandanos el comprobante por WhatsApp para preparar tu pedido.
+                                Transferí el monto exacto. WhatsApp se abrirá con un mensaje listo; adjuntá el comprobante antes de enviarlo.
                             </Text>
 
                             {/* TITULAR */}
@@ -3738,7 +3784,7 @@ export default function PantallaCheckout(props: any) {
                                     }}
                                     allowFontScaling={false}
                                 >
-                                    Enviar comprobante
+                                    Avisar por WhatsApp
                                 </Text>
                             </TouchableOpacity>
 
@@ -3782,7 +3828,7 @@ export default function PantallaCheckout(props: any) {
                                 }}
                                 allowFontScaling={false}
                             >
-                                Confirmamos tu pedido apenas recibamos y validemos el comprobante.
+                                El pedido queda pendiente hasta que recibamos y validemos el comprobante.
                             </Text>
                         </ScrollView>
                     </View>
@@ -3851,8 +3897,8 @@ const crearEstilos = (colores: PaletaTema) =>
         },
         title: {
             fontFamily: FUENTES.display,
-            fontWeight: '700',
-            letterSpacing: 0.5,
+            fontWeight: '800',
+            letterSpacing: 0.25,
         },
         stepsContainer: {
             alignItems: 'center',
@@ -3877,10 +3923,10 @@ const crearEstilos = (colores: PaletaTema) =>
         card: {
             borderWidth: 1,
             shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 6,
-            elevation: 2,
+            shadowOffset: { width: 0, height: 5 },
+            shadowOpacity: 0.075,
+            shadowRadius: 14,
+            elevation: 3,
         },
         inputLabel: {
             fontFamily: FUENTES.regular,
@@ -3890,9 +3936,20 @@ const crearEstilos = (colores: PaletaTema) =>
             flexDirection: 'row',
             alignItems: 'center',
             borderWidth: 1,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.035,
+            shadowRadius: 6,
+            elevation: 1,
         },
         optionCard: {
             overflow: 'hidden',
+            borderWidth: 1,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.045,
+            shadowRadius: 9,
+            elevation: 2,
         },
         optionInner: {
             flexDirection: 'row',
@@ -3954,6 +4011,12 @@ const crearEstilos = (colores: PaletaTema) =>
         payMethodCard: {
             flex: 1,
             overflow: 'hidden',
+            borderWidth: 1,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.045,
+            shadowRadius: 9,
+            elevation: 2,
         },
         payMethodInner: {
             alignItems: 'center',
@@ -3981,14 +4044,16 @@ const crearEstilos = (colores: PaletaTema) =>
             justifyContent: 'space-between',
         },
         summaryTotal: {
-            borderTopWidth: 1,
+            borderTopWidth: 0,
+            borderWidth: 1,
+            borderRadius: 16,
         },
         botonConfirmar: {
             overflow: 'hidden',
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.35,
-            shadowRadius: 16,
-            elevation: 8,
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.30,
+            shadowRadius: 20,
+            elevation: 10,
         },
         botonGradient: {
             flexDirection: 'row',
