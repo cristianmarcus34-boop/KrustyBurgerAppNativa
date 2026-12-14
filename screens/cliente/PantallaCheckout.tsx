@@ -61,6 +61,13 @@ import ModalDatoFaltante from '../../components/ModalDatoFaltante';
 import ModalPermisosCheckout from '../../components/ModalPermisosCheckout';
 import MapaSelector from '../../components/Mapa';
 
+const obtenerMinimoCompraParaPuntos = (puntos: number): number => {
+    if (puntos <= 500) return 8500;
+    if (puntos <= 1000) return 17000;
+    if (puntos <= 2000) return 25500;
+    return 34000;
+};
+
 // ============================================================
 // 🧮 SISTEMA DE TAMAÑOS RESPONSIVE
 // ============================================================
@@ -560,7 +567,21 @@ export default function PantallaCheckout(props: any) {
     const toast = useToast();
 
     const cuponAplicado = props.route?.params?.cuponAplicado || null;
-    const cuponPuntosAplicado = props.route?.params?.cuponPuntosAplicado || null;
+    const cuponPuntosRecibido = props.route?.params?.cuponPuntosAplicado || null;
+    const puntosUsadosRecibidos = Number(cuponPuntosRecibido?.puntos_usados) || 0;
+    const minimoCompraPuntos = obtenerMinimoCompraParaPuntos(puntosUsadosRecibidos);
+    const subtotalParaValidarPuntos = calcularTotal();
+    const hayConflictoCuponPuntos = Boolean(cuponAplicado && cuponPuntosRecibido);
+    const puntosNoCumplenMinimo = Boolean(
+        cuponPuntosRecibido &&
+        !hayConflictoCuponPuntos &&
+        puntosUsadosRecibidos > 0 &&
+        subtotalParaValidarPuntos < minimoCompraPuntos,
+    );
+    const cuponPuntosAplicado =
+        hayConflictoCuponPuntos || puntosNoCumplenMinimo
+            ? null
+            : cuponPuntosRecibido;
     const ubicacionRecibida = props.route?.params?.ubicacionGuardada || null;
 
     const [totalFinal, setTotalFinal] = useState(0);
@@ -641,6 +662,30 @@ export default function PantallaCheckout(props: any) {
     }));
 
     const ultimaUbicacionCalculada = useRef<string>('');
+    const avisoGuardPuntosMostrado = useRef(false);
+
+    useEffect(() => {
+        if (!hayConflictoCuponPuntos && !puntosNoCumplenMinimo) {
+            avisoGuardPuntosMostrado.current = false;
+            return;
+        }
+        if (avisoGuardPuntosMostrado.current) return;
+
+        avisoGuardPuntosMostrado.current = true;
+        if (hayConflictoCuponPuntos) {
+            toast.advertencia('No podés usar cupón y puntos al mismo tiempo.');
+        } else {
+            toast.advertencia(
+                `Para usar ${puntosUsadosRecibidos} puntos, el pedido debe ser de al menos ${formatearPrecio(minimoCompraPuntos)}. Los puntos no se aplicarán.`,
+            );
+        }
+    }, [
+        hayConflictoCuponPuntos,
+        puntosNoCumplenMinimo,
+        puntosUsadosRecibidos,
+        minimoCompraPuntos,
+        toast,
+    ]);
 
     const precioUnitario = (precio: any) => (typeof precio === 'number' ? precio : Number(precio));
 
@@ -1471,6 +1516,12 @@ export default function PantallaCheckout(props: any) {
                 >
                     {cargandoAuth ? 'Verificando sesión...' : 'Redirigiendo...'}
                 </Text>
+                <Toast
+                    visible={toast.visible}
+                    mensaje={toast.mensaje}
+                    tipo={toast.tipo}
+                    ocultar={toast.ocultar}
+                />
             </View>
         );
     }
@@ -3864,6 +3915,12 @@ export default function PantallaCheckout(props: any) {
                     // Continuar con el pedido sin permisos
                     await ejecutarCreacionPedido();
                 }}
+            />
+            <Toast
+                visible={toast.visible}
+                mensaje={toast.mensaje}
+                tipo={toast.tipo}
+                ocultar={toast.ocultar}
             />
         </View>
     );
