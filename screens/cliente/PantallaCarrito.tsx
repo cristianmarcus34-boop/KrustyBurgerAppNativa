@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
   TextInput,
 } from 'react-native';
-import { AppAlert as Alert } from '../../components/Toast';
+import { AppAlert as Alert, Toast, useToast } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -40,6 +40,7 @@ import { FUENTES } from '../../lib/fuentes';
 import {
   Shadows,
   getTypographyProporcional,
+  TOKENS,
 } from '../../lib/colores';
 import { servicioEnvios } from '../../lib/servicioEnvios';
 import { UbicacionGuardada } from '../../lib/tipos';
@@ -52,10 +53,17 @@ import { calcularResumenPedido } from '../../services/servicioPreciosPedido';
 // 📌 CONSTANTES
 // ============================================================
 const MAX_PORCENTAJE_PUNTOS = 0.25;
-const MINIMO_PARA_PUNTOS = 15000;
+const MINIMO_PARA_PUNTOS = 8500;
 const MINIMO_PUNTOS_CANJE = 100;
 const VALOR_POR_PUNTO = 100;
 const SWIPE_THRESHOLD = -90;
+
+const obtenerMinimoCompraParaPuntos = (puntos: number): number => {
+  if (puntos <= 500) return 8500;
+  if (puntos <= 1000) return 17000;
+  if (puntos <= 2000) return 25500;
+  return 34000;
+};
 
 // ============================================================
 // 🧮 SISTEMA DE TAMAÑOS RESPONSIVE (escala contenida)
@@ -579,6 +587,7 @@ export default function PantallaCarrito(props: any) {
 
   const colores = useColores();
   const estilos = useMemo(() => crearEstilos(colores), [colores]);
+  const toast = useToast();
 
   const isTablet = screenWidth >= 768;
   const isDesktop = screenWidth >= 1024;
@@ -615,6 +624,8 @@ export default function PantallaCarrito(props: any) {
   const [cuponAplicado, setCuponAplicado] = useState<any>(
     () => props.route?.params?.cuponAplicado || null,
   );
+  const cuponPuntosAplicadoRef = useRef<any>(null);
+  const canjeandoPuntosRef = useRef(false);
   const intentoRecuperarCupon = useRef(false);
   const [inputPuntos, setInputPuntos] = useState('');
 
@@ -691,12 +702,18 @@ export default function PantallaCarrito(props: any) {
       setInputPuntos('');
       setPuntosSeleccionados(0);
       setCuponPuntosAplicado(null);
+      cuponPuntosAplicadoRef.current = null;
     }
   }, [perfil]);
 
   useEffect(() => {
     const cuponRecibido = props.route?.params?.cuponAplicado;
-    if (cuponRecibido) setCuponAplicado(cuponRecibido);
+    if (!cuponRecibido) return;
+    if (cuponPuntosAplicadoRef.current || canjeandoPuntosRef.current) {
+      toast.error('No podés usar cupón y puntos al mismo tiempo.');
+      return;
+    }
+    setCuponAplicado(cuponRecibido);
   }, [props.route?.params?.cuponAplicado]);
 
   useEffect(() => {
@@ -706,7 +723,12 @@ export default function PantallaCarrito(props: any) {
     const recuperarCuponDisponible = async () => {
       const cuponesDisponibles = await cuponService.obtenerCuponesDisponibles(perfil.id);
       const cuponReservado = cuponesDisponibles[0]?.cupon;
-      if (cuponReservado) setCuponAplicado(cuponReservado);
+      if (!cuponReservado) return;
+      if (cuponPuntosAplicadoRef.current || canjeandoPuntosRef.current) {
+        toast.error('No podés usar cupón y puntos al mismo tiempo.');
+        return;
+      }
+      setCuponAplicado(cuponReservado);
     };
 
     recuperarCuponDisponible();
@@ -885,6 +907,7 @@ export default function PantallaCarrito(props: any) {
       setPuntosMaximos(puntosARestaurar);
       setPuntosOriginales(puntosARestaurar);
       setPuntosOriginalesAntesCanje(0);
+      cuponPuntosAplicadoRef.current = null;
       setCuponPuntosAplicado(null);
       setPuntosSeleccionados(0);
       setInputPuntos('');
@@ -908,17 +931,22 @@ export default function PantallaCarrito(props: any) {
   };
 
   const canjearPuntos = async () => {
-    if (!puedeUsarPuntos) {
-      Alert.alert(
-        'Mínimo de compra',
-        `Necesitás un mínimo de ${formatearPrecio(MINIMO_PARA_PUNTOS)} para usar tus puntos. Agregá ${formatearPrecio(faltaParaUsarPuntos)} más.`,
-      );
+    if (canjeandoPuntosRef.current) return;
+    if (cuponAplicado) {
+      toast.error('No podés usar puntos y cupón al mismo tiempo.');
       return;
     }
     if (puntosSeleccionados < MINIMO_PUNTOS_CANJE) {
       Alert.alert(
         `Mínimo ${MINIMO_PUNTOS_CANJE} puntos`,
         `Necesitás al menos ${MINIMO_PUNTOS_CANJE} puntos para canjear (${formatearPrecio(MINIMO_PUNTOS_CANJE)} de descuento)`,
+      );
+      return;
+    }
+    const minimoCompra = obtenerMinimoCompraParaPuntos(puntosSeleccionados);
+    if (total < minimoCompra) {
+      toast.advertencia(
+        `Para canjear ${puntosSeleccionados} puntos, el pedido debe ser de al menos ${formatearPrecio(minimoCompra)}. Agregá ${formatearPrecio(minimoCompra - total)} más.`,
       );
       return;
     }
@@ -937,6 +965,7 @@ export default function PantallaCarrito(props: any) {
     const descuentoEnPesos = Math.floor(puntosSeleccionados / VALOR_POR_PUNTO) * VALOR_POR_PUNTO;
     const puntosAntesCanje = puntosMaximos;
 
+    canjeandoPuntosRef.current = true;
     setCanjeandoPuntos(true);
     try {
       const { data: recompensa, error: recompensaError } = await supabase
@@ -979,6 +1008,7 @@ export default function PantallaCarrito(props: any) {
         puntos_antes_canje: puntosAntesCanje,
       };
 
+      cuponPuntosAplicadoRef.current = cuponVirtual;
       setCuponPuntosAplicado(cuponVirtual);
       setMostrarModalPuntos(false);
       setPuntosSeleccionados(0);
@@ -997,6 +1027,7 @@ export default function PantallaCarrito(props: any) {
       console.error('Error canjeando puntos:', error);
       Alert.alert('❌ Error', 'No se pudo canjear los puntos. Intentá de nuevo.');
     } finally {
+      canjeandoPuntosRef.current = false;
       setCanjeandoPuntos(false);
     }
   };
@@ -1241,6 +1272,12 @@ export default function PantallaCarrito(props: any) {
             </LinearGradient>
           </TouchableOpacity>
         </View>
+        <Toast
+          visible={toast.visible}
+          mensaje={toast.mensaje}
+          tipo={toast.tipo}
+          ocultar={toast.ocultar}
+        />
       </View>
     );
   }
@@ -1361,86 +1398,111 @@ export default function PantallaCarrito(props: any) {
           >
             {/* BOTÓN DE PUNTOS */}
             {puedeUsarPuntos ? (
-              <TouchableOpacity
-                style={[
-                  estilos.puntosButton,
-                  {
-                    borderRadius: tamanos.footerRadius - 4,
-                    marginBottom: 10,
-                    overflow: 'hidden',
-                    borderColor: colores.accentSecondary + '40',
-                  },
-                ]}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => { });
-                  if (cuponPuntosAplicado) {
-                    setPuntosMaximos(puntosOriginalesAntesCanje || puntosOriginales);
-                  }
-                  setPuntosSeleccionados(0);
-                  setInputPuntos('');
-                  setMostrarModalPuntos(true);
-                }}
-                activeOpacity={0.85}
-              >
-                <LinearGradient
-                  colors={[colores.accentSecondary + '28', colores.accentSecondary + '10']}
-                  style={StyleSheet.absoluteFill}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                />
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingVertical: tamanos.puntosPaddingV,
-                    paddingHorizontal: tamanos.puntosPaddingH,
+              <>
+                <TouchableOpacity
+                  style={[
+                    estilos.puntosButton,
+                    {
+                      borderRadius: tamanos.footerRadius - 4,
+                      marginBottom: cuponAplicado ? TOKENS.spacing.xs : 10,
+                      overflow: 'hidden',
+                      borderColor: colores.accentSecondary + '40',
+                      opacity: cuponAplicado ? 0.55 : 1,
+                    },
+                  ]}
+                  onPress={() => {
+                    if (cuponAplicado) {
+                      toast.error('No podés usar puntos y cupón al mismo tiempo.');
+                      return;
+                    }
+                    Haptics.selectionAsync().catch(() => { });
+                    if (cuponPuntosAplicado) {
+                      setPuntosMaximos(puntosOriginalesAntesCanje || puntosOriginales);
+                    }
+                    setPuntosSeleccionados(0);
+                    setInputPuntos('');
+                    setMostrarModalPuntos(true);
                   }}
+                  disabled={Boolean(cuponAplicado)}
+                  accessibilityState={{ disabled: Boolean(cuponAplicado) }}
+                  accessibilityHint={
+                    cuponAplicado ? 'No podés usar puntos y cupón al mismo tiempo.' : undefined
+                  }
+                  activeOpacity={0.85}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View
-                      style={[
-                        estilos.puntosStarWrap,
-                        { backgroundColor: colores.accentSecondary },
-                      ]}
-                    >
-                      <Ionicons name="star" size={14} color="#FFF" />
+                  <LinearGradient
+                    colors={[colores.accentSecondary + '28', colores.accentSecondary + '10']}
+                    style={StyleSheet.absoluteFill}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  />
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: tamanos.puntosPaddingV,
+                      paddingHorizontal: tamanos.puntosPaddingH,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <View
+                        style={[
+                          estilos.puntosStarWrap,
+                          { backgroundColor: colores.accentSecondary },
+                        ]}
+                      >
+                        <Ionicons name="star" size={14} color="#FFF" />
+                      </View>
+                      <Text
+                        style={[
+                          estilos.puntosButtonText,
+                          { color: colores.text, fontSize: tamanos.puntosTextSize },
+                        ]}
+                        allowFontScaling={false}
+                      >
+                        {puntosMaximos} pts disponibles
+                      </Text>
                     </View>
-                    <Text
-                      style={[
-                        estilos.puntosButtonText,
-                        { color: colores.text, fontSize: tamanos.puntosTextSize },
-                      ]}
-                      allowFontScaling={false}
-                    >
-                      {puntosMaximos} pts disponibles
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Text
+                        style={[
+                          estilos.puntosButtonLabel,
+                          {
+                            color: colores.accent,
+                            fontSize: tamanos.puntosLabelSize,
+                            backgroundColor: colores.accent + '15',
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 999,
+                          },
+                        ]}
+                        allowFontScaling={false}
+                      >
+                        Canjear
+                      </Text>
+                      <Ionicons
+                        name="chevron-forward"
+                        size={tamanos.puntosChevronSize}
+                        color={colores.accent}
+                      />
+                    </View>
                   </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text
-                      style={[
-                        estilos.puntosButtonLabel,
-                        {
-                          color: colores.accent,
-                          fontSize: tamanos.puntosLabelSize,
-                          backgroundColor: colores.accent + '15',
-                          paddingHorizontal: 8,
-                          paddingVertical: 3,
-                          borderRadius: 999,
-                        },
-                      ]}
-                      allowFontScaling={false}
-                    >
-                      Canjear
-                    </Text>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={tamanos.puntosChevronSize}
-                      color={colores.accent}
-                    />
-                  </View>
-                </View>
-              </TouchableOpacity>
+                </TouchableOpacity>
+                {cuponAplicado && (
+                  <Text
+                    style={{
+                      color: colores.textSecondary,
+                      fontSize: TOKENS.typography.fontSize.sm,
+                      textAlign: 'center',
+                      marginBottom: TOKENS.spacing.sm,
+                    }}
+                    allowFontScaling={false}
+                  >
+                    No podés usar puntos y cupón al mismo tiempo.
+                  </Text>
+                )}
+              </>
             ) : sesion && !puedeUsarPuntos ? (
               <View
                 style={[
@@ -2270,6 +2332,25 @@ export default function PantallaCarrito(props: any) {
               </View>
             )}
 
+            {puntosSeleccionados >= MINIMO_PUNTOS_CANJE && (
+              <Text
+                style={{
+                  fontSize: tamanos.modalPuntosHintSize,
+                  color:
+                    total >= obtenerMinimoCompraParaPuntos(puntosSeleccionados)
+                      ? colores.textSecondary
+                      : colores.warning,
+                  textAlign: 'center',
+                  marginBottom: TOKENS.spacing.md,
+                  includeFontPadding: false,
+                }}
+                allowFontScaling={false}
+              >
+                Pedido mínimo para este canje:{' '}
+                {formatearPrecio(obtenerMinimoCompraParaPuntos(puntosSeleccionados))}
+              </Text>
+            )}
+
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TouchableOpacity
                 style={{
@@ -2359,6 +2440,12 @@ export default function PantallaCarrito(props: any) {
           </View>
         </View>
       </Modal>
+      <Toast
+        visible={toast.visible}
+        mensaje={toast.mensaje}
+        tipo={toast.tipo}
+        ocultar={toast.ocultar}
+      />
     </View>
   );
 }
