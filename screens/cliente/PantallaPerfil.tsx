@@ -36,6 +36,7 @@ import { useTema, useColores, type PaletaTema, type ModoTema } from '../../lib/t
 import { formatearPrecio } from '../../lib/formateador';
 import { normalizarEstadoPedido } from '../../lib/estadoPedido';
 import BarraProgreso from '../../components/BarraProgreso';
+import BeneficiosReferidos from '../../components/BeneficiosReferidos';
 import { servicioEliminacionCuenta } from '../../services/servicioEliminacionCuenta';
 import { useBeneficios } from '../../hooks/useBeneficios';
 import { notificacionService } from '../../services/notificacionService';
@@ -578,6 +579,7 @@ export default function PantallaPerfil(props: any) {
   const [geocodificando, setGeocodificando] = useState(false);
 
   // 🎯 Estados de secciones colapsables
+  const [referidosExpandida, setReferidosExpandida] = useState(false);
   const [beneficiosExpandida, setBeneficiosExpandida] = useState(false);
   const [actividadExpandida, setActividadExpandida] = useState(false);
   const [historialExpandido, setHistorialExpandido] = useState(false);
@@ -1569,66 +1571,19 @@ export default function PantallaPerfil(props: any) {
 
         {/* REFERIDOS */}
         {perfil?.id && (
-          <View
-            style={{
-              marginHorizontal: tamanos.padding,
-              marginTop: Math.max(tamanos.seccionMarginTop, TOKENS.spacing.sm),
-              paddingHorizontal: tamanos.seccionPaddingH,
-              paddingVertical: tamanos.seccionPaddingV,
-              borderRadius: tamanos.seccionRadius,
-              borderWidth: 1,
-              borderColor: colores.border,
-              backgroundColor: colores.surface,
-            }}
+          <SeccionColapsable
+            icono="people-outline"
+            titulo="Referidos"
+            subtitulo="Invitá amigos y ganen puntos"
+            color={colores.accent}
+            expandida={referidosExpandida}
+            onToggle={() => toggleSeccion(setReferidosExpandida, referidosExpandida)}
+            tamanos={tamanos}
+            colores={colores}
+            estilos={estilos}
           >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                marginBottom: TOKENS.spacing.md,
-              }}
-            >
-              <View
-                style={{
-                  width: tamanos.sectionIconContainer,
-                  height: tamanos.sectionIconContainer,
-                  borderRadius: tamanos.sectionIconContainer / 2,
-                  marginRight: TOKENS.spacing.sm,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: colores.accent + '15',
-                }}
-              >
-                <Ionicons
-                  name="people-outline"
-                  size={tamanos.sectionIconSize}
-                  color={colores.accent}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    color: colores.text,
-                    fontFamily: FUENTES.regular,
-                    fontSize: tamanos.seccionTituloSize,
-                    fontWeight: '700',
-                  }}
-                  allowFontScaling={false}
-                >
-                  Referidos
-                </Text>
-                <Text
-                  style={{
-                    color: colores.textSecondary,
-                    fontFamily: FUENTES.regular,
-                    fontSize: tamanos.sectionSubtitleSize,
-                    marginTop: 2,
-                  }}
-                  allowFontScaling={false}
-                >
-                  Invitá amigos y ganen puntos
-                </Text>
-              </View>
+            <View style={{ marginBottom: TOKENS.spacing.md }}>
+              <BeneficiosReferidos />
             </View>
 
             {cargandoReferidos ? (
@@ -1957,7 +1912,7 @@ export default function PantallaPerfil(props: any) {
                 )}
               </>
             )}
-          </View>
+          </SeccionColapsable>
         )}
 
         {/* BENEFICIOS */}
