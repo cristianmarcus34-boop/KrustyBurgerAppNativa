@@ -15,6 +15,7 @@ import {
   Image,
   Linking,
   Switch,
+  Share,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -27,9 +28,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../../lib/supabase';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
-import { DISENO, Sizes } from '../../lib/colores';
+import { DISENO, Sizes, TOKENS } from '../../lib/colores';
 import { useTema, useColores, type PaletaTema, type ModoTema } from '../../lib/theme';
 import { formatearPrecio } from '../../lib/formateador';
 import { normalizarEstadoPedido } from '../../lib/estadoPedido';
@@ -39,7 +41,10 @@ import { useBeneficios } from '../../hooks/useBeneficios';
 import { notificacionService } from '../../services/notificacionService';
 import { useNotificaciones } from '../../hooks/useNotificaciones';
 import { ActividadReciente, obtenerNivel, Perfil } from '../../lib/tipos';
+import type { EstadoReferido } from '../../lib/tipos';
 import { FUENTES } from '../../lib/fuentes';
+import { referidosService } from '../../services/referidosService';
+import type { ReferidoConNombre, ResumenReferidos } from '../../services/referidosService';
 
 // ✅ Botón reutilizable de ubicación
 import BotonUsarMiUbicacion from '../../components/BotonUsarMiUbicacion';
@@ -70,6 +75,19 @@ interface MenuItem {
   subtitle?: string;
   requiereSesion?: boolean;
 }
+
+const obtenerEtiquetaEstadoReferido = (estado: EstadoReferido): string => {
+  switch (estado) {
+    case 'pendiente':
+      return 'Pendiente';
+    case 'activo':
+      return 'Activo';
+    case 'recompensado':
+      return 'Recompensado';
+    case 'cancelado':
+      return 'Cancelado';
+  }
+};
 
 // ============================================================
 // 🧮 SISTEMA DE TAMAÑOS RESPONSIVE
@@ -538,6 +556,13 @@ export default function PantallaPerfil(props: any) {
 
   const [notificacionesNoLeidas, setNotificacionesNoLeidas] = useState(0);
   const [historialPuntos, setHistorialPuntos] = useState<any[]>([]);
+  const [codigoReferidoPerfil, setCodigoReferidoPerfil] = useState<string | null>(null);
+  const [resumenReferidos, setResumenReferidos] = useState<ResumenReferidos | null>(null);
+  const [referidosInvitados, setReferidosInvitados] = useState<ReferidoConNombre[]>([]);
+  const [miReferidor, setMiReferidor] = useState<{ nombre: string } | null>(null);
+  const [cargandoReferidos, setCargandoReferidos] = useState(false);
+  const [errorReferidos, setErrorReferidos] = useState<string | null>(null);
+  const codigoReferidoVisible = codigoReferidoPerfil || resumenReferidos?.codigo || '';
 
   const [telefono, setTelefono] = useState('');
   const [direccionCalle, setDireccionCalle] = useState('');
@@ -587,6 +612,50 @@ export default function PantallaPerfil(props: any) {
     ]).start();
   }, [perfil]);
 
+  const cargarDatosReferidos = useCallback(async () => {
+    if (!perfil?.id) {
+      setCodigoReferidoPerfil(null);
+      setResumenReferidos(null);
+      setReferidosInvitados([]);
+      setMiReferidor(null);
+      setErrorReferidos(null);
+      setCargandoReferidos(false);
+      return;
+    }
+
+    setCargandoReferidos(true);
+    setErrorReferidos(null);
+
+    try {
+      const [codigo, resumen, invitados, referidor] = await Promise.all([
+        referidosService.obtenerMiCodigo(perfil.id),
+        referidosService.obtenerResumenReferidos(perfil.id),
+        referidosService.obtenerMisReferidos(perfil.id),
+        referidosService.obtenerMiReferidor(perfil.id),
+      ]);
+
+      setCodigoReferidoPerfil(codigo);
+      setResumenReferidos(resumen);
+      setReferidosInvitados(invitados);
+      setMiReferidor(referidor);
+    } catch (error) {
+      console.error('Error cargando los referidos del perfil:', error);
+      setCodigoReferidoPerfil(null);
+      setResumenReferidos(null);
+      setReferidosInvitados([]);
+      setMiReferidor(null);
+      setErrorReferidos('No se pudieron cargar tus referidos. Deslizá para actualizar e intentá de nuevo.');
+    } finally {
+      setCargandoReferidos(false);
+    }
+  }, [perfil?.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void cargarDatosReferidos();
+    }, [cargarDatosReferidos]),
+  );
+
   useFocusEffect(
     useCallback(() => {
       if (perfil?.id) {
@@ -597,6 +666,32 @@ export default function PantallaPerfil(props: any) {
       verificarPermisosNotificaciones();
     }, [perfil?.id]),
   );
+
+  const copiarCodigoReferido = async () => {
+    if (!codigoReferidoVisible) return;
+
+    try {
+      await Clipboard.setStringAsync(codigoReferidoVisible);
+      Alert.alert('Código copiado', 'Compartilo con tus amigos para invitarlos.');
+    } catch (error) {
+      console.error('Error copiando el código de referido:', error);
+      Alert.alert('No se pudo copiar', 'Intentá copiar el código nuevamente.');
+    }
+  };
+
+  const compartirCodigoReferido = async () => {
+    if (!codigoReferidoVisible) return;
+
+    try {
+      await Share.share({
+        title: 'Invitación a Krusty Burger',
+        message: `¡Sumate a Krusty Burger! Al registrarte, usá mi código de referido ${codigoReferidoVisible}.`,
+      });
+    } catch (error) {
+      console.error('Error compartiendo el código de referido:', error);
+      Alert.alert('No se pudo compartir', 'Intentá compartir el código nuevamente.');
+    }
+  };
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -1471,6 +1566,399 @@ export default function PantallaPerfil(props: any) {
             </View>
           )}
         </Animated.View>
+
+        {/* REFERIDOS */}
+        {perfil?.id && (
+          <View
+            style={{
+              marginHorizontal: tamanos.padding,
+              marginTop: Math.max(tamanos.seccionMarginTop, TOKENS.spacing.sm),
+              paddingHorizontal: tamanos.seccionPaddingH,
+              paddingVertical: tamanos.seccionPaddingV,
+              borderRadius: tamanos.seccionRadius,
+              borderWidth: 1,
+              borderColor: colores.border,
+              backgroundColor: colores.surface,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginBottom: TOKENS.spacing.md,
+              }}
+            >
+              <View
+                style={{
+                  width: tamanos.sectionIconContainer,
+                  height: tamanos.sectionIconContainer,
+                  borderRadius: tamanos.sectionIconContainer / 2,
+                  marginRight: TOKENS.spacing.sm,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colores.accent + '15',
+                }}
+              >
+                <Ionicons
+                  name="people-outline"
+                  size={tamanos.sectionIconSize}
+                  color={colores.accent}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: colores.text,
+                    fontFamily: FUENTES.regular,
+                    fontSize: tamanos.seccionTituloSize,
+                    fontWeight: '700',
+                  }}
+                  allowFontScaling={false}
+                >
+                  Referidos
+                </Text>
+                <Text
+                  style={{
+                    color: colores.textSecondary,
+                    fontFamily: FUENTES.regular,
+                    fontSize: tamanos.sectionSubtitleSize,
+                    marginTop: 2,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Invitá amigos y ganen puntos
+                </Text>
+              </View>
+            </View>
+
+            {cargandoReferidos ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: TOKENS.spacing.sm }}>
+                <ActivityIndicator size="small" color={colores.accent} />
+                <Text
+                  style={{ color: colores.textSecondary, fontSize: TOKENS.typography.fontSize.sm }}
+                  allowFontScaling={false}
+                >
+                  Cargando referidos...
+                </Text>
+              </View>
+            ) : errorReferidos ? (
+              <View>
+                <Text
+                  style={{
+                    color: colores.danger,
+                    fontFamily: FUENTES.regular,
+                    fontSize: tamanos.infoTextSize,
+                  }}
+                  accessibilityLiveRegion="polite"
+                  allowFontScaling={false}
+                >
+                  {errorReferidos}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => void cargarDatosReferidos()}
+                  style={{
+                    alignSelf: 'flex-start',
+                    marginTop: TOKENS.spacing.sm,
+                    paddingVertical: TOKENS.spacing.xs,
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={{
+                      color: colores.accent,
+                      fontFamily: FUENTES.regular,
+                      fontSize: tamanos.infoTextSize,
+                      fontWeight: '600',
+                    }}
+                    allowFontScaling={false}
+                  >
+                    Reintentar
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <>
+                {codigoReferidoVisible ? (
+                  <View
+                    style={{
+                      padding: TOKENS.spacing.md,
+                      borderRadius: TOKENS.radius.md,
+                      borderWidth: 1,
+                      borderColor: colores.border,
+                      backgroundColor: colores.surfaceHover,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colores.textSecondary,
+                        fontFamily: FUENTES.regular,
+                        fontSize: tamanos.sectionSubtitleSize,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      Mi código
+                    </Text>
+                    <Text
+                      style={{
+                        color: colores.text,
+                        fontFamily: FUENTES.regular,
+                        fontSize: TOKENS.typography.fontSize['2xl'],
+                        fontWeight: '700',
+                        letterSpacing: 1,
+                        marginTop: TOKENS.spacing.xs,
+                      }}
+                      selectable
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      allowFontScaling={false}
+                    >
+                      {codigoReferidoVisible}
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        gap: TOKENS.spacing.sm,
+                        marginTop: TOKENS.spacing.md,
+                      }}
+                    >
+                      <TouchableOpacity
+                        onPress={copiarCodigoReferido}
+                        style={{
+                          flex: 1,
+                          minHeight: 44,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: TOKENS.spacing.xs,
+                          paddingHorizontal: TOKENS.spacing.sm,
+                          borderRadius: TOKENS.radius.md,
+                          backgroundColor: colores.accent,
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Copiar código de referido"
+                      >
+                        <Ionicons name="copy-outline" size={tamanos.infoIconSize} color={colores.surface} />
+                        <Text
+                          style={{
+                            color: colores.surface,
+                            fontFamily: FUENTES.regular,
+                            fontSize: tamanos.infoTextSize,
+                            fontWeight: '600',
+                          }}
+                          allowFontScaling={false}
+                        >
+                          Copiar
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={compartirCodigoReferido}
+                        style={{
+                          flex: 1,
+                          minHeight: 44,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: TOKENS.spacing.xs,
+                          paddingHorizontal: TOKENS.spacing.sm,
+                          borderRadius: TOKENS.radius.md,
+                          borderWidth: 1,
+                          borderColor: colores.accent,
+                          backgroundColor: colores.surface,
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Compartir código de referido"
+                      >
+                        <Ionicons name="share-social-outline" size={tamanos.infoIconSize} color={colores.accent} />
+                        <Text
+                          style={{
+                            color: colores.accent,
+                            fontFamily: FUENTES.regular,
+                            fontSize: tamanos.infoTextSize,
+                            fontWeight: '600',
+                          }}
+                          allowFontScaling={false}
+                        >
+                          Compartir
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <Text
+                    style={{ color: colores.textSecondary, fontSize: tamanos.infoTextSize }}
+                    allowFontScaling={false}
+                  >
+                    Tu código de referido todavía no está disponible.
+                  </Text>
+                )}
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: TOKENS.spacing.sm,
+                    marginTop: TOKENS.spacing.md,
+                  }}
+                >
+                  <View
+                    style={{
+                      flex: 1,
+                      padding: TOKENS.spacing.sm,
+                      borderRadius: TOKENS.radius.sm,
+                      backgroundColor: colores.surfaceHover,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colores.textSecondary,
+                        fontSize: tamanos.sectionSubtitleSize,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      Invitaciones
+                    </Text>
+                    <Text
+                      style={{
+                        color: colores.text,
+                        fontSize: TOKENS.typography.fontSize.xl,
+                        fontWeight: '700',
+                        marginTop: TOKENS.spacing.xs,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      {resumenReferidos?.invitaciones ?? 0}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      flex: 1,
+                      padding: TOKENS.spacing.sm,
+                      borderRadius: TOKENS.radius.sm,
+                      backgroundColor: colores.surfaceHover,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colores.textSecondary,
+                        fontSize: tamanos.sectionSubtitleSize,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      Puntos ganados
+                    </Text>
+                    <Text
+                      style={{
+                        color: colores.text,
+                        fontSize: TOKENS.typography.fontSize.xl,
+                        fontWeight: '700',
+                        marginTop: TOKENS.spacing.xs,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      {resumenReferidos?.puntosGanados ?? 0}
+                    </Text>
+                  </View>
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginTop: TOKENS.spacing.md,
+                  }}
+                >
+                  <Text
+                    style={{ color: colores.textSecondary, fontSize: tamanos.infoTextSize }}
+                    allowFontScaling={false}
+                  >
+                    Estado
+                  </Text>
+                  <Text
+                    style={{
+                      color: colores.text,
+                      fontFamily: FUENTES.regular,
+                      fontSize: tamanos.infoTextSize,
+                      fontWeight: '600',
+                    }}
+                    allowFontScaling={false}
+                  >
+                    {!resumenReferidos || resumenReferidos.estado === 'sin_referidor'
+                      ? 'Sin referidor vinculado'
+                      : obtenerEtiquetaEstadoReferido(resumenReferidos.estado)}
+                  </Text>
+                </View>
+
+                {miReferidor && (
+                  <Text
+                    style={{
+                      color: colores.text,
+                      fontFamily: FUENTES.regular,
+                      fontSize: tamanos.infoTextSize,
+                      marginTop: TOKENS.spacing.md,
+                    }}
+                    allowFontScaling={false}
+                  >
+                    Me invitó: {miReferidor.nombre}
+                  </Text>
+                )}
+
+                {referidosInvitados.length > 0 && (
+                  <View style={{ marginTop: TOKENS.spacing.md }}>
+                    <Text
+                      style={{
+                        color: colores.text,
+                        fontFamily: FUENTES.regular,
+                        fontSize: tamanos.infoTituloSize,
+                        fontWeight: '600',
+                        marginBottom: TOKENS.spacing.xs,
+                      }}
+                      allowFontScaling={false}
+                    >
+                      Mis invitados
+                    </Text>
+                    {referidosInvitados.map((referido, index) => (
+                      <View
+                        key={referido.id}
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          paddingVertical: TOKENS.spacing.sm,
+                          borderBottomWidth: index < referidosInvitados.length - 1 ? 1 : 0,
+                          borderBottomColor: colores.border,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            flex: 1,
+                            color: colores.text,
+                            fontFamily: FUENTES.regular,
+                            fontSize: tamanos.infoTextSize,
+                            marginRight: TOKENS.spacing.sm,
+                          }}
+                          numberOfLines={1}
+                          allowFontScaling={false}
+                        >
+                          {referido.nombre_invitado || 'Invitado'}
+                        </Text>
+                        <Text
+                          style={{
+                            color: colores.textSecondary,
+                            fontFamily: FUENTES.regular,
+                            fontSize: tamanos.sectionSubtitleSize,
+                          }}
+                          allowFontScaling={false}
+                        >
+                          {obtenerEtiquetaEstadoReferido(referido.estado)}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+        )}
 
         {/* BENEFICIOS */}
         {perfil?.id && beneficios && (

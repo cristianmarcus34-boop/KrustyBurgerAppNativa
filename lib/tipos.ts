@@ -163,10 +163,57 @@ export interface Pedido {
 // TIPOS DE PERFIL Y USUARIO
 // ============================================================
 
+export type EstadoReferido = 'pendiente' | 'activo' | 'recompensado' | 'cancelado';
+
+export interface Referido {
+    id: number;
+    referidor_id: string;
+    referido_id: string;
+    codigo_usado: string;
+    mes_cupo: string;
+    estado: EstadoReferido;
+    pedido_primera_compra_id: number | null;
+    puntos_referido_otorgados: number;
+    puntos_referidor_otorgados: number;
+    creado_en: string;
+    recompensado_en: string | null;
+}
+
+export type TipoNotificacionReferido = 'primera_compra_referido';
+export type EstadoNotificacionReferido =
+    | 'pendiente'
+    | 'procesando'
+    | 'enviado'
+    | 'fallido'
+    | 'expirado';
+
+export interface PayloadPrimeraCompraReferido {
+    referido_id: string;
+    pedido_id: number;
+    puntos_referido: number;
+    puntos_referidor: number;
+}
+
+export interface NotificacionReferidoOutbox {
+    id: number;
+    referido_registro_id: number;
+    destinatario_id: string;
+    tipo: TipoNotificacionReferido;
+    payload: PayloadPrimeraCompraReferido;
+    estado: EstadoNotificacionReferido;
+    intentos: number;
+    proximo_intento_en: string;
+    expira_en: string;
+    creado_en: string;
+    enviado_en: string | null;
+    ultimo_error: string | null;
+}
+
 export interface Perfil {
     id: string;
     nombre_cliente: string;
     email: string;
+    codigo_referido: string;
     puntos_acumulados: number;
     puntos_disponibles: number;
     ultimo_acceso: string;

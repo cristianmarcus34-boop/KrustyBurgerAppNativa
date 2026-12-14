@@ -57,6 +57,11 @@ const calcularDescuentoPuntos = (
     subtotal: number,
     cuponPuntos?: CuponPuntosPrecio | null
 ): number => {
+    // Los puntos solo se pueden usar en compras de al menos $8.500.
+    if (subtotal < 8500) {
+        return 0;
+    }
+
     if (!cuponPuntos?.recompensas) {
         return 0;
     }
@@ -71,18 +76,22 @@ const calcularDescuentoPuntos = (
         recompensa.valor_descuento
     );
 
-    if (tipo === 'DESCUENTO_FIJO') {
-        return limitarDescuento(valor, subtotal);
-    }
+    let descuento = 0;
 
-    if (tipo === 'DESCUENTO') {
-        return limitarDescuento(
+    if (tipo === 'DESCUENTO_FIJO') {
+        descuento = limitarDescuento(valor, subtotal);
+    } else if (tipo === 'DESCUENTO') {
+        descuento = limitarDescuento(
             (subtotal * valor) / 100,
             subtotal
         );
+    } else {
+        return 0;
     }
 
-    return 0;
+    // El descuento con puntos no puede superar el 30% del subtotal.
+    const tope = subtotal * 0.30;
+    return Math.min(descuento, tope);
 };
 
 const calcularDescuentoCupon = (
@@ -162,14 +171,17 @@ export const calcularResumenPedido = ({
         numeroSeguro(costoEnvio)
     );
 
-    const descuentoPuntos =
-        calcularDescuentoPuntos(
+    // Los descuentos de puntos y de cupón comercial son excluyentes.
+    const descuentoPuntos = cuponAplicado
+        ? 0
+        : calcularDescuentoPuntos(
             subtotalSeguro,
             cuponPuntosAplicado
         );
 
-    const descuentoCupon =
-        calcularDescuentoCupon(
+    const descuentoCupon = cuponPuntosAplicado
+        ? 0
+        : calcularDescuentoCupon(
             subtotalSeguro,
             cuponAplicado
         );
@@ -202,10 +214,13 @@ export const calcularResumenPedido = ({
             ? 0
             : envioBase;
 
-    const descuentoTotal =
+    // El descuento acumulado, incluidos los beneficios de nivel, se limita al 30%.
+    const descuentoTotal = Math.min(
         descuentoNivelSeguro +
         descuentoPuntos +
-        descuentoCupon;
+        descuentoCupon,
+        subtotalSeguro * 0.30
+    );
 
     const totalFinal = Math.max(
         0,

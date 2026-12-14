@@ -24,6 +24,7 @@ import { useColores } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import { useToast, Toast } from '../../components/Toast';
 import { supabase } from '../../lib/supabase';
+import { referidosService } from '../../services/referidosService';
 
 // 🔧 TIPOS DE INSTANCIA PARA REFS (RN 0.88 + React 19)
 type TextInputInstance = React.ElementRef<typeof TextInput>;
@@ -40,7 +41,7 @@ const BANNER_PUNTOS_BG = '#FFF8DB';
 const BANNER_PUNTOS_BORDER = '#F0D675';
 const BANNER_PUNTOS_ICONO_BG = '#FCEAA5';
 
-type CampoRegistro = 'nombre' | 'correo' | 'telefono' | 'contrasena' | 'terminos';
+type CampoRegistro = 'nombre' | 'correo' | 'telefono' | 'contrasena' | 'codigoReferido' | 'terminos';
 type ErroresRegistro = Partial<Record<CampoRegistro, string>>;
 
 // ============================================================
@@ -110,6 +111,14 @@ const esEmailValido = (email: string): boolean => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 };
 
+const validarCodigoReferido = (valor: string): string | undefined => {
+  const codigo = valor.trim().toUpperCase();
+  if (!codigo) return undefined;
+  return /^KB[A-F0-9]{16}$/.test(codigo)
+    ? undefined
+    : 'El código de referido no tiene un formato válido.';
+};
+
 const validarCampoRegistro = (
   campo: Exclude<CampoRegistro, 'terminos'>,
   valor: string,
@@ -128,6 +137,8 @@ const validarCampoRegistro = (
     case 'contrasena':
       if (!valor) return 'Creá una contraseña.';
       return valor.length >= 6 ? undefined : 'Usá al menos 6 caracteres.';
+    case 'codigoReferido':
+      return validarCodigoReferido(valor);
   }
 };
 
@@ -245,6 +256,7 @@ export default function PantallaRegistro(props: any) {
   const [correo, setCorreo] = useState('');
   const [telefono, setTelefono] = useState('');
   const [contrasena, setContrasena] = useState('');
+  const [codigoReferido, setCodigoReferido] = useState('');
   const [cargando, setCargando] = useState(false);
   const [mostrarContrasena, setMostrarContrasena] = useState(false);
   const [terminosAceptados, setTerminosAceptados] = useState(false);
@@ -287,6 +299,7 @@ export default function PantallaRegistro(props: any) {
   const correoInputRef = useRef<TextInputInstance>(null);
   const telefonoInputRef = useRef<TextInputInstance>(null);
   const contrasenaInputRef = useRef<TextInputInstance>(null);
+  const codigoReferidoInputRef = useRef<TextInputInstance>(null);
 
   useEffect(() => {
     Animated.parallel([
@@ -331,6 +344,7 @@ export default function PantallaRegistro(props: any) {
       const nombreTrim = nombre.trim();
       const correoTrim = correo.trim().toLowerCase();
       const telefonoTrim = telefono.trim();
+      const codigoReferidoNormalizado = codigoReferido.trim().toUpperCase();
       const errores: ErroresRegistro = {};
 
       if (!nombreTrim) errores.nombre = 'Ingresá tu nombre completo.';
@@ -352,6 +366,7 @@ export default function PantallaRegistro(props: any) {
       if (!terminosAceptados) {
         errores.terminos = 'Necesitamos tu aceptación para crear la cuenta.';
       }
+      errores.codigoReferido = validarCampoRegistro('codigoReferido', codigoReferido);
 
       setErroresCampos(errores);
       const camposEnOrden: Array<Exclude<CampoRegistro, 'terminos'>> = [
@@ -364,6 +379,7 @@ export default function PantallaRegistro(props: any) {
           correo: correoInputRef,
           telefono: telefonoInputRef,
           contrasena: contrasenaInputRef,
+          codigoReferido: codigoReferidoInputRef,
         };
         refs[primerCampoConError].current?.focus();
         return;
@@ -417,16 +433,50 @@ export default function PantallaRegistro(props: any) {
         return;
       }
 
+      let errorVinculoReferido: string | null = null;
+
+      if (codigoReferidoNormalizado && !errores.codigoReferido) {
+        try {
+          const { data: usuarioAutenticado, error: errorAutenticacion } =
+            await supabase.auth.getUser();
+
+          if (errorAutenticacion || !usuarioAutenticado.user) {
+            errorVinculoReferido =
+              'La cuenta se creó, pero no se pudo vincular el código ahora. Podés hacerlo desde Perfil antes de crear un pedido.';
+          } else {
+            const resultadoVinculo = await referidosService.vincularCodigo(
+              usuarioAutenticado.user.id,
+              codigoReferidoNormalizado,
+            );
+
+            if (!resultadoVinculo.success) {
+              errorVinculoReferido = resultadoVinculo.error
+                || 'La cuenta se creó, pero no se pudo vincular el código.';
+            }
+          }
+        } catch (error) {
+          console.error('❌ [Registro] No se pudo vincular el referido:', error);
+          errorVinculoReferido =
+            'La cuenta se creó, pero no se pudo vincular el código ahora. Podés hacerlo desde Perfil antes de crear un pedido.';
+        }
+      }
+
       if (resultado.requiereConfirmacionCorreo) {
         Keyboard.dismiss();
         setCorreoPendienteConfirmacion(correoTrim);
         setEsperaReenvio(60);
+        if (errorVinculoReferido) {
+          toast.error(errorVinculoReferido);
+        }
         requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: true }));
         return;
       }
 
       // ✅ Registro exitoso con sesión activa → redirigir a Bienvenida
       toast.exito('¡Cuenta creada con éxito! 🎉');
+      if (errorVinculoReferido) {
+        toast.error(errorVinculoReferido);
+      }
       setTimeout(() => {
         try {
           props.navigation.reset({
@@ -445,7 +495,7 @@ export default function PantallaRegistro(props: any) {
       enviandoRef.current = false;
     }
   }, [
-    cargando, nombre, correo, telefono, contrasena, terminosAceptados,
+    cargando, nombre, correo, telefono, contrasena, codigoReferido, terminosAceptados,
     toast, registrarCliente, verificarEmailExistente, props.navigation,
   ]);
 
@@ -946,7 +996,7 @@ export default function PantallaRegistro(props: any) {
                         accessibilityLabel="Contraseña"
                         selectionColor={C.accent}
                         editable={!cargando}
-                        returnKeyType="done"
+                        returnKeyType="next"
                         allowFontScaling={false}
                         onBlur={() =>
                           setErroresCampos((prev) => ({
@@ -954,7 +1004,7 @@ export default function PantallaRegistro(props: any) {
                             contrasena: validarCampoRegistro('contrasena', contrasena),
                           }))
                         }
-                        onSubmitEditing={manejarRegistro}
+                        onSubmitEditing={() => codigoReferidoInputRef.current?.focus()}
                       />
                       <TouchableOpacity
                         onPress={() => setMostrarContrasena(!mostrarContrasena)}
@@ -998,6 +1048,76 @@ export default function PantallaRegistro(props: any) {
                         allowFontScaling={false}
                       >
                         {erroresCampos.contrasena}
+                      </Text>
+                    )}
+
+                    {/* Código de referido (opcional) */}
+                    <Text
+                      style={[
+                        estilos.label,
+                        {
+                          fontSize: tamanos.labelSize,
+                          marginTop: tamanos.fieldSpacing,
+                          marginBottom: tamanos.labelMarginBottom,
+                          color: C.text,
+                        },
+                      ]}
+                      allowFontScaling={false}
+                    >
+                      Código de referido (opcional)
+                    </Text>
+                    <View
+                      style={[
+                        estilos.inputContainer,
+                        {
+                          height: tamanos.inputHeight,
+                          paddingHorizontal: tamanos.inputPaddingH,
+                          borderRadius: tamanos.inputRadius,
+                          backgroundColor: C.surfaceHover,
+                          borderColor: C.border,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="ticket-outline"
+                        size={tamanos.iconSize}
+                        color={C.textSecondary}
+                        style={estilos.inputIcon}
+                      />
+                      <TextInput
+                        ref={codigoReferidoInputRef}
+                        style={[estilos.input, { fontSize: tamanos.inputSize, color: C.text }]}
+                        value={codigoReferido}
+                        onChangeText={(valor) => {
+                          setCodigoReferido(valor);
+                          setErroresCampos((prev) => ({ ...prev, codigoReferido: undefined }));
+                        }}
+                        placeholder="Código de referido (opcional)"
+                        placeholderTextColor={C.textTertiary}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        maxLength={18}
+                        accessibilityLabel="Código de referido opcional"
+                        selectionColor={C.accent}
+                        editable={!cargando}
+                        returnKeyType="done"
+                        allowFontScaling={false}
+                        onBlur={() =>
+                          setErroresCampos((prev) => ({
+                            ...prev,
+                            codigoReferido: validarCampoRegistro('codigoReferido', codigoReferido),
+                          }))
+                        }
+                        onSubmitEditing={manejarRegistro}
+                      />
+                    </View>
+                    {erroresCampos.codigoReferido && (
+                      <Text
+                        style={[estilos.errorCampo, { fontSize: tamanos.errorSize, color: C.danger }]}
+                        accessibilityLiveRegion="polite"
+                        allowFontScaling={false}
+                      >
+                        {erroresCampos.codigoReferido}
                       </Text>
                     )}
 
