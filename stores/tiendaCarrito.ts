@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Producto, ElementoCarrito } from '../lib/tipos';
 import { tiendaFavoritos } from './tiendaFavoritos';
 import { tiendaAutenticacion } from './tiendaAutenticacion';
+import { supabase } from '../lib/supabase';
 
 // ============================================================
 // ⏱️ TIMERS DE RANKING POR PRODUCTO
@@ -11,10 +12,44 @@ import { tiendaAutenticacion } from './tiendaAutenticacion';
 // Guardamos los timers acá para poder cancelarlos si el producto
 // se quita del carrito antes de los 2s.
 const timersRanking: Record<string, ReturnType<typeof setTimeout>> = {};
+let timerSincronizacionRemota: ReturnType<typeof setTimeout> | null = null;
 
 const getProductoId = (producto: Producto): string | null => {
   const id = producto?.id || (producto as any)?.identificacion;
   return id != null ? String(id) : null;
+};
+
+const sincronizarCarritoRemoto = (elementos: ElementoCarrito[]) => {
+  if (timerSincronizacionRemota) {
+    clearTimeout(timerSincronizacionRemota);
+  }
+
+  timerSincronizacionRemota = setTimeout(async () => {
+    try {
+      const { perfil, sesion } = tiendaAutenticacion.getState();
+      if (!sesion || !perfil?.id || perfil.acepta_promociones !== true) return;
+
+      const items = elementos
+        .map((elemento) => ({
+          id: getProductoId(elemento.producto),
+          cantidad: Math.max(1, Math.min(999, Math.floor(elemento.cantidad))),
+        }))
+        .filter((item): item is { id: string; cantidad: number } =>
+          item.id !== null
+        );
+
+      const { error } = await supabase.rpc(
+        'sincronizar_carrito_abandonado',
+        { p_items: items },
+      );
+
+      if (error) {
+        console.warn('⚠️ [Carrito] No se pudo sincronizar el snapshot:', error.message);
+      }
+    } catch (error) {
+      console.warn('⚠️ [Carrito] Error sincronizando snapshot:', error);
+    }
+  }, 1000);
 };
 
 // ============================================================
@@ -45,7 +80,9 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
     try {
       const guardado = await AsyncStorage.getItem('carrito_krusty');
       if (guardado) {
-        set({ elementos: JSON.parse(guardado), cargando: false });
+        const elementos = JSON.parse(guardado) as ElementoCarrito[];
+        set({ elementos, cargando: false });
+        sincronizarCarritoRemoto(elementos);
       } else {
         set({ cargando: false });
       }
@@ -76,6 +113,7 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
     }
 
     set({ elementos: nuevosElementos });
+    sincronizarCarritoRemoto(nuevosElementos);
     console.log('🛒 [Carrito] Producto agregado x', cantidad, '→ total:', get().cantidadTotal());
 
     // 2. Persistir en background
@@ -139,6 +177,7 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
       );
 
       set({ elementos });
+      sincronizarCarritoRemoto(elementos);
       console.log('🛒 [Carrito] Producto quitado → total:', get().cantidadTotal());
 
       setTimeout(() => {
@@ -164,6 +203,7 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
       });
 
       set({ elementos });
+      sincronizarCarritoRemoto(elementos);
 
       setTimeout(() => {
         AsyncStorage.setItem('carrito_krusty', JSON.stringify(elementos))
@@ -199,6 +239,7 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
       }
 
       set({ elementos });
+      sincronizarCarritoRemoto(elementos);
 
       setTimeout(() => {
         AsyncStorage.setItem('carrito_krusty', JSON.stringify(elementos))
@@ -221,6 +262,7 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
       });
 
       set({ elementos: [] });
+      sincronizarCarritoRemoto([]);
 
       setTimeout(() => {
         AsyncStorage.removeItem('carrito_krusty')

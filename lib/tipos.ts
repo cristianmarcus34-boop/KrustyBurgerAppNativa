@@ -209,6 +209,34 @@ export interface NotificacionReferidoOutbox {
     ultimo_error: string | null;
 }
 
+export type TipoCampaniaMarketing = 'carrito_abandonado';
+export type EstadoMarketingPushOutbox =
+    | 'pendiente'
+    | 'procesando'
+    | 'enviado'
+    | 'fallido'
+    | 'expirado'
+    | 'cancelado';
+
+export interface MarketingPushOutbox {
+    id: number;
+    usuario_id: string;
+    campania_id: TipoCampaniaMarketing;
+    carrito_id: string | null;
+    revision_carrito: number | null;
+    clave_idempotencia: string;
+    payload: Record<string, unknown>;
+    estado: EstadoMarketingPushOutbox;
+    intentos: number;
+    proximo_intento_en: string;
+    reclamo_hasta: string;
+    creado_en: string;
+    enviado_en: string | null;
+    ultimo_error: string | null;
+    convertido_pedido_id: number | null;
+    convertido_en: string | null;
+}
+
 export interface Perfil {
     id: string;
     nombre_cliente: string;

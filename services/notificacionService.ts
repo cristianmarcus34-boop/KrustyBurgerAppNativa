@@ -66,6 +66,9 @@ const procesarNotificacion = (data: any) => {
     }
 
     switch (tipo) {
+        case 'carrito_abandonado':
+            navigationRef.navigate('Principal', { screen: 'Carrito' });
+            break;
         case 'pedido':
             if (data?.esParaAdmin) {
                 navigationRef.navigate('GestionPedidos');
