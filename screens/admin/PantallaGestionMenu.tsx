@@ -1,5 +1,5 @@
 // screens/admin/PantallaGestionMenu.tsx
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,13 +10,13 @@ import {
   Modal,
   TextInput,
   ScrollView,
-  Dimensions,
   Animated,
   RefreshControl,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Keyboard,
+  useWindowDimensions,
 } from 'react-native';
 import { AppAlert as Alert } from '../../components/Toast';
 import { Ionicons } from '@expo/vector-icons';
@@ -80,8 +80,6 @@ const DESIGN = {
   },
 };
 
-const { width, height } = Dimensions.get('window');
-
 const ETIQUETAS_CATEGORIA: Record<string, string> = {
   burgers: '🍔 Hamburguesas',
   combos: '🍟 Combos',
@@ -93,28 +91,31 @@ const ETIQUETAS_CATEGORIA: Record<string, string> = {
 const CATEGORIAS_OPCIONES = ['burgers', 'combos', 'bebidas', 'postres', 'acompanantes'];
 
 const useResponsive = () => {
-  const { width, height } = Dimensions.get('window');
-  const isTablet = width >= 768;
-  const isDesktop = width >= 1024;
-  const isSmallPhone = width < 375;
+  const { width, height } = useWindowDimensions();
+  return useMemo(() => {
+    const isTablet = width >= 768;
+    const isDesktop = width >= 1024;
+    const isSmallPhone = width < 375;
+    const paddingHorizontal = isTablet ? 40 : isSmallPhone ? 12 : 16;
 
-  return {
-    isTablet,
-    isDesktop,
-    isSmallPhone,
-    width,
-    height,
-    paddingHorizontal: isTablet ? 40 : isSmallPhone ? 12 : 16,
-    tituloSize: isTablet ? 28 : isSmallPhone ? 20 : 22,
-    tarjetaPadding: isTablet ? 16 : isSmallPhone ? 10 : 12,
-    imagenSize: isTablet ? 90 : isSmallPhone ? 60 : 75,
-    nombreSize: isTablet ? 17 : isSmallPhone ? 13 : 15,
-    precioSize: isTablet ? 18 : isSmallPhone ? 14 : 16,
-    labelSize: isTablet ? 15 : isSmallPhone ? 12 : 13,
-    inputSize: isTablet ? 16 : isSmallPhone ? 13 : 14,
-    modalWidth: isTablet ? width * 0.7 : width * 0.92,
-    modalMaxHeight: isTablet ? height * 0.8 : height * 0.85,
-  };
+    return {
+      isTablet,
+      isDesktop,
+      isSmallPhone,
+      width,
+      height,
+      paddingHorizontal,
+      tituloSize: isTablet ? 28 : isSmallPhone ? 20 : 22,
+      tarjetaPadding: isTablet ? 16 : isSmallPhone ? 10 : 12,
+      imagenSize: isTablet ? 90 : isSmallPhone ? 60 : 75,
+      nombreSize: isTablet ? 17 : isSmallPhone ? 13 : 15,
+      precioSize: isTablet ? 18 : isSmallPhone ? 14 : 16,
+      labelSize: isTablet ? 15 : isSmallPhone ? 12 : 13,
+      inputSize: isTablet ? 16 : isSmallPhone ? 13 : 14,
+      modalWidth: Math.min(width - paddingHorizontal * 2, 720),
+      modalMaxHeight: Math.min(height * 0.85, 820),
+    };
+  }, [width, height]);
 };
 
 export default function PantallaGestionMenu(props: any) {
@@ -123,10 +124,15 @@ export default function PantallaGestionMenu(props: any) {
 
   const [productos, setProductos] = useState<Producto[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(false);
   const [refrescando, setRefrescando] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
   const [subiendoImagen, setSubiendoImagen] = useState(false);
+  const [guardandoProducto, setGuardandoProducto] = useState(false);
+  const [productoActualizandoId, setProductoActualizandoId] = useState<number | null>(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroDisponibilidad, setFiltroDisponibilidad] = useState<'todos' | 'disponibles' | 'pausados'>('todos');
 
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -142,17 +148,9 @@ export default function PantallaGestionMenu(props: any) {
   // 🔧 REF CON TIPO CORRECTO PARA RN 0.88
   const scrollViewRef = useRef<ScrollViewInstance>(null);
 
-  useEffect(() => {
-    // ✅ Ya no pedimos permisos de galería: el Photo Picker del sistema
-    //    devuelve la URI seleccionada y ya tenemos acceso a ella.
-    cargarProductos();
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
-      Animated.timing(slideUpAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
-    ]).start();
-  }, []);
-
-  const cargarProductos = async () => {
+  const cargarProductos = useCallback(async () => {
+    setCargando(true);
+    setErrorCarga(false);
     try {
       const { data, error } = await supabase
         .from('productos')
@@ -163,17 +161,26 @@ export default function PantallaGestionMenu(props: any) {
       setProductos(data as Producto[] || []);
     } catch (error) {
       console.error('Error cargando productos:', error);
-      Alert.alert('Error', 'No se pudieron cargar los productos');
+      setErrorCarga(true);
     } finally {
       setCargando(false);
       setRefrescando(false);
     }
-  };
+  }, []);
 
   const manejarRefresh = useCallback(() => {
     setRefrescando(true);
-    cargarProductos();
-  }, []);
+    void cargarProductos();
+  }, [cargarProductos]);
+
+  useEffect(() => {
+    // El Photo Picker del sistema no requiere permisos de galería.
+    void cargarProductos();
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      Animated.timing(slideUpAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
+    ]).start();
+  }, [cargarProductos, fadeAnim, slideUpAnim]);
 
   // ============================================================
   // 📷 IMAGEN - SIN PERMISOS (Photo Picker del sistema)
@@ -191,6 +198,7 @@ export default function PantallaGestionMenu(props: any) {
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         const uri = asset.uri;
+        const imagenAnterior = imagen;
 
         setImagen(uri);
         setSubiendoImagen(true);
@@ -198,21 +206,21 @@ export default function PantallaGestionMenu(props: any) {
         try {
           const response = await fetch(uri);
           const blob = await response.blob();
-          const fileExt = uri.split('.').pop() || 'jpg';
+          const fileExt = uri.split('?')[0].split('.').pop()?.toLowerCase() || 'jpg';
           const fileName = `${Date.now()}.${fileExt}`;
 
           const { error: uploadError } = await supabase.storage
             .from('productos_imagenes')
             .upload(fileName, blob, {
-              contentType: `image/${fileExt}`,
+              contentType: asset.mimeType || (fileExt === 'png' ? 'image/png' : fileExt === 'webp' ? 'image/webp' : 'image/jpeg'),
               cacheControl: '3600',
               upsert: false,
             });
 
           if (uploadError) {
             console.error('Error subiendo imagen:', uploadError);
+            setImagen(imagenAnterior);
             Alert.alert('Error', 'No se pudo subir la imagen: ' + uploadError.message);
-            setSubiendoImagen(false);
             return;
           }
 
@@ -225,6 +233,7 @@ export default function PantallaGestionMenu(props: any) {
           Alert.alert('✅ Éxito', 'Imagen subida correctamente');
         } catch (error: any) {
           console.error('Error:', error);
+          setImagen(imagenAnterior);
           Alert.alert('Error', error.message || 'No se pudo subir la imagen');
         } finally {
           setSubiendoImagen(false);
@@ -236,7 +245,7 @@ export default function PantallaGestionMenu(props: any) {
     }
   };
 
-  const abrirFormulario = (producto?: Producto) => {
+  const abrirFormulario = useCallback((producto?: Producto) => {
     setNombre('');
     setDescripcion('');
     setPrecio('');
@@ -264,9 +273,10 @@ export default function PantallaGestionMenu(props: any) {
       setModalKey(prev => prev + 1);
       setModalVisible(true);
     }
-  };
+  }, []);
 
   const cerrarModal = () => {
+    if (guardandoProducto || subiendoImagen) return;
     Keyboard.dismiss();
     setModalVisible(false);
     setTimeout(() => {
@@ -281,6 +291,7 @@ export default function PantallaGestionMenu(props: any) {
   };
 
   const guardarProducto = async () => {
+    if (guardandoProducto || subiendoImagen) return;
     if (!nombre.trim()) {
       Alert.alert('Error', 'El nombre es obligatorio');
       return;
@@ -309,6 +320,7 @@ export default function PantallaGestionMenu(props: any) {
       incluye_papas: incluyePapas,
     };
 
+    setGuardandoProducto(true);
     try {
       if (productoEditando) {
         const { error } = await supabase
@@ -320,19 +332,21 @@ export default function PantallaGestionMenu(props: any) {
       } else {
         const { error } = await supabase
           .from('productos')
-          .insert(datos);
+          .insert({ ...datos, disponible: true });
         if (error) throw error;
         Alert.alert('✅ Éxito', 'Producto creado correctamente');
       }
 
       setModalVisible(false);
-      cargarProductos();
+      void cargarProductos();
     } catch (error: any) {
       Alert.alert('❌ Error', error.message || 'No se pudo guardar el producto');
+    } finally {
+      setGuardandoProducto(false);
     }
   };
 
-  const eliminarProducto = (id: number, nombre: string) => {
+  const eliminarProducto = useCallback((id: number, nombre: string) => {
     Alert.alert(
       '🗑️ Eliminar producto',
       `¿Estás seguro de eliminar "${nombre}"?`,
@@ -349,7 +363,7 @@ export default function PantallaGestionMenu(props: any) {
                 .eq('id', id);
               if (error) throw error;
               Alert.alert('✅ Éxito', 'Producto eliminado correctamente');
-              cargarProductos();
+              void cargarProductos();
             } catch (error: any) {
               Alert.alert('❌ Error', error.message || 'No se pudo eliminar el producto');
             }
@@ -357,19 +371,74 @@ export default function PantallaGestionMenu(props: any) {
         }
       ]
     );
-  };
+  }, [cargarProductos]);
 
-  const renderProducto = useCallback(({ item, index }: { item: Producto; index: number }) => {
+  const cambiarDisponibilidad = useCallback(async (producto: Producto) => {
+    if (productoActualizandoId !== null) return;
+    const nuevaDisponibilidad = producto.disponible === false;
+    setProductoActualizandoId(producto.id);
+
+    try {
+      const { error } = await supabase
+        .from('productos')
+        .update({ disponible: nuevaDisponibilidad })
+        .eq('id', producto.id);
+      if (error) throw error;
+
+      setProductos(actuales => actuales.map(item =>
+        item.id === producto.id ? { ...item, disponible: nuevaDisponibilidad } : item
+      ));
+      Alert.alert(
+        nuevaDisponibilidad ? 'Producto disponible' : 'Producto pausado',
+        nuevaDisponibilidad
+          ? `${producto.nombre} volvió a estar disponible en el menú.`
+          : `${producto.nombre} ya no aparecerá en el menú de clientes.`
+      );
+    } catch (error: any) {
+      console.error('Error actualizando disponibilidad:', error);
+      Alert.alert('No se pudo actualizar', error.message || 'Intentá de nuevo en unos segundos.');
+    } finally {
+      setProductoActualizandoId(null);
+    }
+  }, [productoActualizandoId]);
+
+  const conteosDisponibilidad = useMemo(() => ({
+    disponibles: productos.filter(producto => producto.disponible !== false).length,
+    pausados: productos.filter(producto => producto.disponible === false).length,
+  }), [productos]);
+
+  const productosFiltrados = useMemo(() => {
+    const texto = busqueda.trim().toLocaleLowerCase();
+    return productos.filter(producto => {
+      const disponible = producto.disponible !== false;
+      const nombre = String(producto.nombre ?? '');
+      const descripcion = String(producto.descripcion ?? '');
+      const categoria = String(producto.categoria ?? '');
+      const coincideDisponibilidad =
+        filtroDisponibilidad === 'todos' ||
+        (filtroDisponibilidad === 'disponibles' && disponible) ||
+        (filtroDisponibilidad === 'pausados' && !disponible);
+      const coincideBusqueda = !texto ||
+        nombre.toLocaleLowerCase().includes(texto) ||
+        descripcion.toLocaleLowerCase().includes(texto) ||
+        categoria.toLocaleLowerCase().includes(texto);
+      return coincideDisponibilidad && coincideBusqueda;
+    });
+  }, [productos, busqueda, filtroDisponibilidad]);
+
+  const renderProducto = useCallback(({ item }: { item: Producto }) => {
     const itemFade = fadeAnim.interpolate({
       inputRange: [0, 1],
       outputRange: [0.2, 1],
     });
     const itemSlide = slideUpAnim.interpolate({
       inputRange: [0, 1],
-      outputRange: [20 * (index + 1), 0],
+      outputRange: [20, 0],
     });
 
     const imagenSize = responsive.imagenSize;
+    const disponible = item.disponible !== false;
+    const actualizando = productoActualizandoId === item.id;
 
     return (
       <Animated.View
@@ -390,6 +459,7 @@ export default function PantallaGestionMenu(props: any) {
             shadowOpacity: 1,
             shadowRadius: 8,
             elevation: 3,
+            opacity: disponible ? 1 : 0.78,
           }
         ]}>
           {item.imagen ? (
@@ -410,21 +480,45 @@ export default function PantallaGestionMenu(props: any) {
           )}
 
           <View style={estilos.info}>
-            <View style={[estilos.categoriaBadge, {
-              backgroundColor: DESIGN.colors.accentSecondary + '15',
-              paddingHorizontal: responsive.isTablet ? 10 : responsive.isSmallPhone ? 6 : 8,
-              paddingVertical: responsive.isTablet ? 3 : responsive.isSmallPhone ? 1 : 2,
-              borderRadius: responsive.isTablet ? 8 : responsive.isSmallPhone ? 4 : 6,
-              borderWidth: 1,
-              borderColor: DESIGN.colors.accentSecondary + '20',
-            }]}>
-              <Text style={[estilos.categoriaTexto, {
-                fontSize: responsive.isTablet ? 11 : responsive.isSmallPhone ? 8 : 9,
-                color: DESIGN.colors.accentSecondary,
-                fontWeight: '600',
+            <View style={estilos.productBadges}>
+              <View style={[estilos.categoriaBadge, {
+                backgroundColor: DESIGN.colors.accentSecondary + '15',
+                paddingHorizontal: responsive.isTablet ? 10 : responsive.isSmallPhone ? 6 : 8,
+                paddingVertical: responsive.isTablet ? 3 : responsive.isSmallPhone ? 1 : 2,
+                borderRadius: responsive.isTablet ? 8 : responsive.isSmallPhone ? 4 : 6,
+                borderWidth: 1,
+                borderColor: DESIGN.colors.accentSecondary + '20',
               }]}>
-                {ETIQUETAS_CATEGORIA[item.categoria] || item.categoria}
-              </Text>
+                <Text style={[estilos.categoriaTexto, {
+                  fontSize: responsive.isTablet ? 11 : responsive.isSmallPhone ? 8 : 9,
+                  color: DESIGN.colors.accentSecondary,
+                  fontWeight: '600',
+                }]}>
+                  {ETIQUETAS_CATEGORIA[item.categoria] || item.categoria}
+                </Text>
+              </View>
+              <View style={[
+                estilos.estadoBadge,
+                {
+                  backgroundColor: disponible ? DESIGN.colors.verde + '15' : DESIGN.colors.textTertiary + '15',
+                  borderColor: disponible ? DESIGN.colors.verde + '35' : DESIGN.colors.textTertiary + '35',
+                },
+              ]}>
+                <Ionicons
+                  name={disponible ? 'checkmark-circle' : 'pause-circle'}
+                  size={responsive.isSmallPhone ? 10 : 12}
+                  color={disponible ? DESIGN.colors.verde : DESIGN.colors.textTertiary}
+                />
+                <Text style={[
+                  estilos.estadoTexto,
+                  {
+                    color: disponible ? DESIGN.colors.verde : DESIGN.colors.textTertiary,
+                    fontSize: responsive.isSmallPhone ? 8 : 9,
+                  },
+                ]}>
+                  {disponible ? 'Disponible' : 'Pausado'}
+                </Text>
+              </View>
             </View>
             <Text style={[estilos.nombre, {
               fontSize: responsive.nombreSize,
@@ -453,11 +547,39 @@ export default function PantallaGestionMenu(props: any) {
                 width: responsive.isTablet ? 40 : responsive.isSmallPhone ? 30 : 36,
                 height: responsive.isTablet ? 40 : responsive.isSmallPhone ? 30 : 36,
                 borderRadius: responsive.isTablet ? 20 : responsive.isSmallPhone ? 15 : 18,
+                backgroundColor: disponible ? DESIGN.colors.textTertiary + '15' : DESIGN.colors.verde + '15',
+                borderColor: disponible ? DESIGN.colors.textTertiary + '30' : DESIGN.colors.verde + '30',
+              }]}
+              onPress={() => void cambiarDisponibilidad(item)}
+              disabled={actualizando || productoActualizandoId !== null}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={disponible ? `Pausar ${item.nombre}` : `Activar ${item.nombre}`}
+              activeOpacity={0.7}
+            >
+              {actualizando ? (
+                <ActivityIndicator size="small" color={DESIGN.colors.accentSecondary} />
+              ) : (
+                <Ionicons
+                  name={disponible ? 'pause-circle-outline' : 'play-circle-outline'}
+                  size={responsive.isTablet ? 20 : responsive.isSmallPhone ? 14 : 18}
+                  color={disponible ? DESIGN.colors.textTertiary : DESIGN.colors.verde}
+                />
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[estilos.botonAccion, {
+                width: responsive.isTablet ? 40 : responsive.isSmallPhone ? 30 : 36,
+                height: responsive.isTablet ? 40 : responsive.isSmallPhone ? 30 : 36,
+                borderRadius: responsive.isTablet ? 20 : responsive.isSmallPhone ? 15 : 18,
                 backgroundColor: DESIGN.colors.accentSecondary + '15',
                 borderColor: DESIGN.colors.accentSecondary + '30',
                 borderWidth: 1,
               }]}
               onPress={() => abrirFormulario(item)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Editar ${item.nombre}`}
               activeOpacity={0.7}
             >
               <Ionicons name="create" size={responsive.isTablet ? 20 : responsive.isSmallPhone ? 14 : 18} color={DESIGN.colors.accentSecondary} />
@@ -472,6 +594,9 @@ export default function PantallaGestionMenu(props: any) {
                 borderWidth: 1,
               }]}
               onPress={() => eliminarProducto(item.id, item.nombre)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Eliminar ${item.nombre}`}
               activeOpacity={0.7}
             >
               <Ionicons name="trash" size={responsive.isTablet ? 20 : responsive.isSmallPhone ? 14 : 18} color={DESIGN.colors.accent} />
@@ -480,7 +605,7 @@ export default function PantallaGestionMenu(props: any) {
         </View>
       </Animated.View>
     );
-  }, [responsive, fadeAnim, slideUpAnim, abrirFormulario, eliminarProducto]);
+  }, [responsive, fadeAnim, slideUpAnim, abrirFormulario, eliminarProducto, cambiarDisponibilidad, productoActualizandoId]);
 
   const paddingHorizontal = responsive.paddingHorizontal;
 
@@ -551,12 +676,87 @@ export default function PantallaGestionMenu(props: any) {
           color: DESIGN.colors.textSecondary,
           fontWeight: '500',
         }]}>
-          {productos.length} {productos.length === 1 ? 'producto' : 'productos'}
+          {productosFiltrados.length === productos.length
+            ? `${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}`
+            : `${productosFiltrados.length} de ${productos.length} productos`}
         </Text>
       </View>
 
+      <View style={[estilos.herramientas, { paddingHorizontal }]}>
+        <View style={[estilos.busqueda, {
+          backgroundColor: DESIGN.colors.surface,
+          borderColor: DESIGN.colors.border,
+        }]}>
+          <Ionicons name="search" size={18} color={DESIGN.colors.textTertiary} />
+          <TextInput
+            value={busqueda}
+            onChangeText={setBusqueda}
+            placeholder="Buscar por nombre o categoría"
+            placeholderTextColor={DESIGN.colors.textTertiary}
+            style={[estilos.busquedaInput, { color: DESIGN.colors.text, fontSize: responsive.inputSize }]}
+            returnKeyType="search"
+            accessibilityLabel="Buscar productos"
+          />
+          {busqueda.length > 0 && (
+            <TouchableOpacity onPress={() => setBusqueda('')} accessibilityLabel="Limpiar búsqueda">
+              <Ionicons name="close-circle" size={18} color={DESIGN.colors.textTertiary} />
+            </TouchableOpacity>
+          )}
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={estilos.filtrosDisponibilidad}
+        >
+          {([
+            { id: 'todos', label: `Todos · ${productos.length}` },
+            { id: 'disponibles', label: `Disponibles · ${conteosDisponibilidad.disponibles}` },
+            { id: 'pausados', label: `Pausados · ${conteosDisponibilidad.pausados}` },
+          ] as const).map(filtro => {
+            const seleccionado = filtroDisponibilidad === filtro.id;
+            return (
+              <TouchableOpacity
+                key={filtro.id}
+                style={[
+                  estilos.filtroDisponibilidad,
+                  {
+                    backgroundColor: seleccionado ? DESIGN.colors.accentSecondary : DESIGN.colors.surface,
+                    borderColor: seleccionado ? DESIGN.colors.accentSecondary : DESIGN.colors.border,
+                  },
+                ]}
+                onPress={() => setFiltroDisponibilidad(filtro.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: seleccionado }}
+              >
+                <Text style={[
+                  estilos.filtroDisponibilidadTexto,
+                  { color: seleccionado ? DESIGN.colors.text : DESIGN.colors.textSecondary },
+                ]}>
+                  {filtro.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {errorCarga && productos.length > 0 && (
+        <View style={[estilos.errorBanner, {
+          marginHorizontal: paddingHorizontal,
+          backgroundColor: DESIGN.colors.accent + '12',
+          borderColor: DESIGN.colors.accent + '35',
+        }]}>
+          <Text style={[estilos.errorBannerTexto, { color: DESIGN.colors.text }]}>
+            No se pudo actualizar la lista.
+          </Text>
+          <TouchableOpacity onPress={() => void cargarProductos()} accessibilityRole="button">
+            <Text style={[estilos.errorBannerAccion, { color: DESIGN.colors.accent }]}>Reintentar</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <FlatList
-        data={productos}
+        data={productosFiltrados}
         keyExtractor={item => item.id.toString()}
         renderItem={renderProducto}
         contentContainerStyle={[
@@ -567,6 +767,10 @@ export default function PantallaGestionMenu(props: any) {
             paddingTop: responsive.isTablet ? 8 : 4,
           }
         ]}
+        initialNumToRender={responsive.isSmallPhone ? 5 : 8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={false}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -578,20 +782,62 @@ export default function PantallaGestionMenu(props: any) {
         }
         ListEmptyComponent={
           <View style={estilos.vacioContenedor}>
-            <Ionicons name="restaurant-outline" size={responsive.isTablet ? 80 : 60} color={DESIGN.colors.textTertiary} />
-            <Text style={[estilos.vacio, {
-              fontSize: responsive.isTablet ? 18 : responsive.isSmallPhone ? 14 : 16,
-              color: DESIGN.colors.text,
-              fontWeight: '600',
-            }]}>
-              No hay productos
-            </Text>
-            <Text style={[estilos.vacioSubtexto, {
-              fontSize: responsive.isTablet ? 14 : responsive.isSmallPhone ? 11 : 12,
-              color: DESIGN.colors.textSecondary,
-            }]}>
-              Agrega tu primer producto presionando el botón +
-            </Text>
+            {cargando ? (
+              <>
+                <ActivityIndicator size="large" color={DESIGN.colors.accent} />
+                <Text style={[estilos.vacio, { color: DESIGN.colors.text }]}>Cargando productos...</Text>
+              </>
+            ) : errorCarga ? (
+              <>
+                <Ionicons name="cloud-offline-outline" size={responsive.isTablet ? 64 : 52} color={DESIGN.colors.textTertiary} />
+                <Text style={[estilos.vacio, { color: DESIGN.colors.text }]}>No pudimos cargar el menú</Text>
+                <Text style={[estilos.vacioSubtexto, { color: DESIGN.colors.textSecondary }]}>
+                  Revisá tu conexión e intentá nuevamente.
+                </Text>
+                <TouchableOpacity
+                  style={[estilos.botonVacio, { backgroundColor: DESIGN.colors.accent }]}
+                  onPress={() => void cargarProductos()}
+                  accessibilityRole="button"
+                >
+                  <Text style={[estilos.botonVacioTexto, { color: DESIGN.colors.surface }]}>Reintentar</Text>
+                </TouchableOpacity>
+              </>
+            ) : productos.length === 0 ? (
+              <>
+                <Ionicons name="restaurant-outline" size={responsive.isTablet ? 80 : 60} color={DESIGN.colors.textTertiary} />
+                <Text style={[estilos.vacio, {
+                  fontSize: responsive.isTablet ? 18 : responsive.isSmallPhone ? 14 : 16,
+                  color: DESIGN.colors.text,
+                  fontWeight: '600',
+                }]}>
+                  No hay productos
+                </Text>
+                <Text style={[estilos.vacioSubtexto, {
+                  fontSize: responsive.isTablet ? 14 : responsive.isSmallPhone ? 11 : 12,
+                  color: DESIGN.colors.textSecondary,
+                }]}>
+                  Agregá el primero con el botón +
+                </Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="search-outline" size={responsive.isTablet ? 64 : 52} color={DESIGN.colors.textTertiary} />
+                <Text style={[estilos.vacio, { color: DESIGN.colors.text }]}>No encontramos productos</Text>
+                <Text style={[estilos.vacioSubtexto, { color: DESIGN.colors.textSecondary }]}>
+                  Probá con otro nombre o cambiá el filtro.
+                </Text>
+                <TouchableOpacity
+                  style={[estilos.botonVacio, { backgroundColor: DESIGN.colors.accentSecondary }]}
+                  onPress={() => {
+                    setBusqueda('');
+                    setFiltroDisponibilidad('todos');
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={[estilos.botonVacioTexto, { color: DESIGN.colors.text }]}>Limpiar filtros</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         }
       />
@@ -607,6 +853,7 @@ export default function PantallaGestionMenu(props: any) {
           style={estilos.modalBackdrop}
           activeOpacity={1}
           onPress={cerrarModal}
+          disabled={guardandoProducto || subiendoImagen}
         />
 
         <KeyboardAvoidingView
@@ -880,8 +1127,10 @@ export default function PantallaGestionMenu(props: any) {
                   backgroundColor: DESIGN.colors.surfaceHover,
                   borderColor: DESIGN.colors.border,
                   borderWidth: 1,
+                  opacity: guardandoProducto || subiendoImagen ? 0.6 : 1,
                 }]}
                 onPress={cerrarModal}
+                disabled={guardandoProducto || subiendoImagen}
                 activeOpacity={0.7}
               >
                 <Ionicons name="close" size={responsive.isTablet ? 22 : responsive.isSmallPhone ? 16 : 20} color={DESIGN.colors.textSecondary} />
@@ -899,8 +1148,10 @@ export default function PantallaGestionMenu(props: any) {
                   paddingVertical: responsive.isTablet ? 16 : responsive.isSmallPhone ? 10 : 14,
                   borderRadius: responsive.isTablet ? 14 : responsive.isSmallPhone ? 10 : 12,
                   overflow: 'hidden',
+                  opacity: guardandoProducto || subiendoImagen ? 0.7 : 1,
                 }]}
                 onPress={guardarProducto}
+                disabled={guardandoProducto || subiendoImagen}
                 activeOpacity={0.7}
               >
                 <LinearGradient
@@ -909,13 +1160,17 @@ export default function PantallaGestionMenu(props: any) {
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                 >
-                  <Ionicons name="save" size={responsive.isTablet ? 22 : responsive.isSmallPhone ? 16 : 20} color={DESIGN.colors.surface} />
+                  {guardandoProducto || subiendoImagen ? (
+                    <ActivityIndicator size="small" color={DESIGN.colors.surface} />
+                  ) : (
+                    <Ionicons name="save" size={responsive.isTablet ? 22 : responsive.isSmallPhone ? 16 : 20} color={DESIGN.colors.surface} />
+                  )}
                   <Text style={[estilos.modalGuardarTexto, {
                     fontSize: responsive.isTablet ? 16 : responsive.isSmallPhone ? 13 : 14,
                     color: DESIGN.colors.surface,
                     fontWeight: '700',
                   }]}>
-                    {productoEditando ? 'Actualizar' : 'Crear'}
+                    {subiendoImagen ? 'Subiendo imagen...' : guardandoProducto ? 'Guardando...' : productoEditando ? 'Actualizar' : 'Crear'}
                   </Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -948,14 +1203,34 @@ const estilos = StyleSheet.create({
   botonAgregar: { justifyContent: 'center', alignItems: 'center' },
   contadorContainer: { borderBottomWidth: 1 },
   contador: { fontWeight: '500' },
+  herramientas: { paddingTop: 10, paddingBottom: 8, gap: 8 },
+  busqueda: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  busquedaInput: { flex: 1, paddingVertical: 8 },
+  filtrosDisponibilidad: { flexDirection: 'row', gap: 8, paddingRight: 8 },
+  filtroDisponibilidad: { paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 20 },
+  filtroDisponibilidadTexto: { fontSize: 12, fontWeight: '600' },
+  errorBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, borderWidth: 1, borderRadius: 10, marginBottom: 8 },
+  errorBannerTexto: { fontSize: 12, flex: 1 },
+  errorBannerAccion: { fontSize: 12, fontWeight: '700', marginLeft: 8 },
   lista: { flexGrow: 1 },
   tarjeta: { flexDirection: 'row', marginBottom: 10, borderWidth: 1, alignItems: 'center' },
   imagen: { marginRight: 12 },
   imagenPlaceholder: { justifyContent: 'center', alignItems: 'center', marginRight: 12 },
   emoji: {},
-  info: { flex: 1 },
-  categoriaBadge: { alignSelf: 'flex-start', marginBottom: 4 },
+  info: { flex: 1, minWidth: 0 },
+  productBadges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginBottom: 4 },
+  categoriaBadge: { alignSelf: 'flex-start' },
   categoriaTexto: { textTransform: 'capitalize' },
+  estadoBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderRadius: 8 },
+  estadoTexto: { fontWeight: '600' },
   nombre: { fontWeight: '600', marginBottom: 1 },
   descripcion: { lineHeight: 16, opacity: 0.7, marginBottom: 2 },
   precio: { fontWeight: '700' },
@@ -965,6 +1240,8 @@ const estilos = StyleSheet.create({
   vacioContenedor: { alignItems: 'center', justifyContent: 'center', paddingVertical: 80 },
   vacio: { fontWeight: '600', marginTop: 16, textAlign: 'center' },
   vacioSubtexto: { textAlign: 'center', marginTop: 4, opacity: 0.6 },
+  botonVacio: { marginTop: 16, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20 },
+  botonVacioTexto: { fontSize: 13, fontWeight: '700' },
   modalFondo: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', padding: 16 },
   modalBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' },
   modalKeyboard: { width: '100%', alignItems: 'center', justifyContent: 'flex-end' },

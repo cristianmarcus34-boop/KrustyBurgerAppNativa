@@ -46,7 +46,7 @@ console.error = (...args: any[]) => {
 // 📦 IMPORTACIONES DE REACT Y NAVEGACIÓN
 // ============================================================
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
 import {
   NavigationContainer,
   NavigationContainerRef,
@@ -59,8 +59,7 @@ import { AppState, View, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider, MD3LightTheme, MD3DarkTheme } from 'react-native-paper';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // ============================================================
 // 📦 IMPORTACIONES DE EXPO Y LIBRERÍAS NATIVAS
@@ -294,7 +293,10 @@ const renderTabBar = (props: any) => {
 // ============================================================
 function PestanasCliente() {
   return (
-    <Tab.Navigator tabBar={renderTabBar} screenOptions={{ headerShown: false }}>
+    <Tab.Navigator
+      tabBar={renderTabBar}
+      screenOptions={{ headerShown: false, freezeOnBlur: true }}
+    >
       <Tab.Screen name="Inicio" component={PantallaInicio} />
       <Tab.Screen name="Menu" component={PantallaMenu} />
       <Tab.Screen name="Carrito" component={PantallaCarrito} />
@@ -310,8 +312,7 @@ function PestanasCliente() {
 function AppInterna() {
   console.log('🟩 [App] Componente App renderizó');
 
-  const { tema, esOscuro, toggleTema } = useTema();
-  const insets = useSafeAreaInsets();
+  const { tema, esOscuro } = useTema();
 
   const [fontsLoaded, fontError] = useFonts({
     Simpsonfont: require('./assets/fonts/Simpsonfont.ttf'),
@@ -1033,42 +1034,6 @@ function AppInterna() {
             </NavigationContainer>
           ) : (
             <View style={{ flex: 1, backgroundColor: tema.colors.fondo }} />
-          )}
-
-          {/* Selector global de tema: en Bienvenida aparece junto al logo. */}
-          {appLista && rutaActual && rutaActual !== 'Bienvenida' && (
-            <TouchableOpacity
-              onPress={() => { void toggleTema(); }}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel={esOscuro ? 'Activar modo claro' : 'Activar modo oscuro'}
-              accessibilityHint="Cambia el tema de toda la aplicación"
-              style={{
-                position: 'absolute',
-                top: insets.top + 12,
-                left: 16,
-                zIndex: 10000,
-                width: 42,
-                height: 42,
-                borderRadius: 21,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: tema.colors.surface,
-                borderWidth: 1,
-                borderColor: tema.colors.border,
-                elevation: 5,
-                shadowColor: '#000000',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.14,
-                shadowRadius: 5,
-              }}
-            >
-              <Ionicons
-                name={esOscuro ? 'sunny-outline' : 'moon-outline'}
-                size={21}
-                color={tema.colors.text}
-              />
-            </TouchableOpacity>
           )}
 
           {debeMostrarSplash && (

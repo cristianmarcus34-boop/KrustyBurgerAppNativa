@@ -9,7 +9,6 @@ import {
     Modal,
     TextInput,
     ScrollView,
-    Dimensions,
     Animated,
     RefreshControl,
     Switch,
@@ -76,8 +75,6 @@ const DESIGN = {
     },
 };
 
-const { width, height } = Dimensions.get('window');
-
 // ============================================================
 // 🎯 HOOK RESPONSIVE
 // ============================================================
@@ -131,7 +128,10 @@ export default function PantallaGestionOfertas(props: any) {
     // ============================================================
     const [ofertas, setOfertas] = useState<Oferta[]>([]);
     const [cargando, setCargando] = useState(true);
+    const [errorCarga, setErrorCarga] = useState(false);
     const [refrescando, setRefrescando] = useState(false);
+    const [guardandoOferta, setGuardandoOferta] = useState(false);
+    const [operacionOfertaId, setOperacionOfertaId] = useState<number | null>(null);
     const [modalVisible, setModalVisible] = useState(false);
     const [modalKey, setModalKey] = useState(0);
     const [ofertaEditando, setOfertaEditando] = useState<Oferta | null>(null);
@@ -155,13 +155,36 @@ export default function PantallaGestionOfertas(props: any) {
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideUpAnim = useRef(new Animated.Value(30)).current;
 
+    const cargarOfertas = useCallback(async () => {
+        setCargando(true);
+        setErrorCarga(false);
+        try {
+            const { data, error } = await supabase
+                .from('ofertas')
+                .select('*')
+                .order('id', { ascending: false });
+
+            if (error) throw error;
+            setOfertas((data || []) as Oferta[]);
+        } catch (error) {
+            console.error('❌ Error cargando ofertas:', error);
+            setErrorCarga(true);
+        } finally {
+            setCargando(false);
+            setRefrescando(false);
+        }
+    }, []);
+
+    const manejarRefresh = useCallback(() => {
+        setRefrescando(true);
+        void cargarOfertas();
+    }, [cargarOfertas]);
+
     // ============================================================
     // 🎬 EFECTOS
     // ============================================================
     useEffect(() => {
-        // ✅ Ya no pedimos permisos de galería: el Photo Picker del sistema
-        //    devuelve la URI seleccionada y ya tenemos acceso a ella.
-        cargarOfertas();
+        void cargarOfertas();
         Animated.parallel([
             Animated.timing(fadeAnim, {
                 toValue: 1,
@@ -174,37 +197,7 @@ export default function PantallaGestionOfertas(props: any) {
                 useNativeDriver: true,
             }),
         ]).start();
-    }, []);
-
-    // ============================================================
-    // 🔄 FUNCIONES CRUD
-    // ============================================================
-    const cargarOfertas = async () => {
-        try {
-            const { data, error } = await supabase
-                .from('ofertas')
-                .select('*')
-                .order('id', { ascending: false });
-
-            if (error) {
-                console.error('❌ Error cargando ofertas:', error);
-                setOfertas([]);
-            } else {
-                setOfertas(data as Oferta[] || []);
-            }
-        } catch (error) {
-            console.error('❌ Error:', error);
-            setOfertas([]);
-        } finally {
-            setCargando(false);
-            setRefrescando(false);
-        }
-    };
-
-    const manejarRefresh = useCallback(() => {
-        setRefrescando(true);
-        cargarOfertas();
-    }, []);
+    }, [cargarOfertas, fadeAnim, slideUpAnim]);
 
     // ============================================================
     // 📷 SUBIR IMAGEN
@@ -373,44 +366,60 @@ export default function PantallaGestionOfertas(props: any) {
     // 💾 GUARDAR OFERTA
     // ============================================================
     const guardarOferta = async () => {
-        if (!titulo || !descuento || !precioOriginal || !precioOferta) {
+        if (guardandoOferta || subiendoImagen) return;
+        if (!titulo.trim() || !descuento.trim() || !precioOriginal || !precioOferta) {
             Alert.alert('Error', 'Completa todos los campos obligatorios');
+            return;
+        }
+
+        const precioOriginalNum = Number(precioOriginal);
+        const precioOfertaNum = Number(precioOferta);
+        if (!Number.isFinite(precioOriginalNum) || !Number.isFinite(precioOfertaNum)) {
+            Alert.alert('Error', 'Ingresá precios válidos para la oferta.');
             return;
         }
 
         const urlImagenFinal = imagenUri || imagen || null;
 
         const datos = {
-            titulo,
-            descripcion,
-            descuento,
-            precio_original: Number(precioOriginal),
-            precio_oferta: Number(precioOferta),
+            titulo: titulo.trim(),
+            descripcion: descripcion.trim(),
+            descuento: descuento.trim(),
+            precio_original: precioOriginalNum,
+            precio_oferta: precioOfertaNum,
             activa,
             fecha_inicio: fechaInicio || null,
             fecha_fin: fechaFin || null,
             imagen: urlImagenFinal,
         };
 
+        setGuardandoOferta(true);
         try {
             if (ofertaEditando) {
-                const { error } = await supabase
+                const { data, error } = await supabase
                     .from('ofertas')
                     .update(datos)
-                    .eq('id', ofertaEditando.id);
-                if (error) {
-                    Alert.alert('Error', 'No se pudo actualizar la oferta: ' + error.message);
-                    return;
+                    .eq('id', ofertaEditando.id)
+                    .select('*')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) {
+                    throw new Error('La oferta no se actualizó. Verificá que exista y que tu cuenta tenga permisos de administrador.');
                 }
+                setOfertas(actuales => actuales.map(oferta =>
+                    oferta.id === ofertaEditando.id ? data as Oferta : oferta
+                ));
                 Alert.alert('Éxito', 'Oferta actualizada correctamente');
             } else {
-                const { error } = await supabase
+                const { data, error } = await supabase
                     .from('ofertas')
-                    .insert(datos);
-                if (error) {
-                    Alert.alert('Error', 'No se pudo crear la oferta: ' + error.message);
-                    return;
-                }
+                    .insert(datos)
+                    .select('*')
+                    .single();
+                if (error) throw error;
+                setOfertas(actuales =>
+                    [data as Oferta, ...actuales].sort((a, b) => b.id - a.id)
+                );
                 Alert.alert('Éxito', 'Oferta creada correctamente');
             }
 
@@ -420,11 +429,16 @@ export default function PantallaGestionOfertas(props: any) {
                 setImagenUri(null);
                 setImagenCargando(false);
                 setSubiendoImagen(false);
-                cargarOfertas();
+                setOfertaEditando(null);
             }, 300);
         } catch (error) {
             console.error('❌ Error guardando oferta:', error);
-            Alert.alert('Error', 'Ocurrió un error al guardar la oferta');
+            Alert.alert(
+                'No se pudo guardar',
+                error instanceof Error ? error.message : 'Ocurrió un error inesperado al guardar la oferta.',
+            );
+        } finally {
+            setGuardandoOferta(false);
         }
     };
 
@@ -432,44 +446,76 @@ export default function PantallaGestionOfertas(props: any) {
     // 🗑️ ELIMINAR OFERTA
     // ============================================================
     const eliminarOferta = (id: number, titulo: string) => {
-        Alert.alert(
-            'Eliminar oferta',
-            `¿Estás seguro de eliminar "${titulo}"?`,
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Eliminar',
-                    style: 'destructive',
-                    onPress: async () => {
-                        const { error } = await supabase
-                            .from('ofertas')
-                            .delete()
-                            .eq('id', id);
-                        if (error) {
-                            Alert.alert('Error', 'No se pudo eliminar la oferta');
-                            return;
-                        }
-                        cargarOfertas();
-                        Alert.alert('Éxito', 'Oferta eliminada correctamente');
-                    }
+        if (operacionOfertaId !== null) return;
+
+        const confirmarEliminacion = async () => {
+            setOperacionOfertaId(id);
+            try {
+                const { data, error } = await supabase
+                    .from('ofertas')
+                    .delete()
+                    .eq('id', id)
+                    .select('id')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) {
+                    throw new Error('La oferta no se eliminó. Verificá que exista y que tu cuenta tenga permisos de administrador.');
                 }
-            ]
-        );
+                setOfertas(actuales => actuales.filter(oferta => oferta.id !== id));
+                Alert.alert('Éxito', 'Oferta eliminada correctamente');
+            } catch (error) {
+                console.error('❌ Error eliminando oferta:', error);
+                Alert.alert(
+                    'No se pudo eliminar',
+                    error instanceof Error ? error.message : 'Ocurrió un error inesperado al eliminar la oferta.',
+                );
+            } finally {
+                setOperacionOfertaId(null);
+            }
+        };
+
+        const mensaje = `¿Estás seguro de eliminar "${titulo}"?`;
+        if (Platform.OS === 'web') {
+            if (typeof window === 'undefined' || !window.confirm(mensaje)) return;
+            void confirmarEliminacion();
+            return;
+        }
+
+        Alert.alert('Eliminar oferta', mensaje, [
+            { text: 'Cancelar', style: 'cancel' },
+            { text: 'Eliminar', style: 'destructive', onPress: () => void confirmarEliminacion() },
+        ]);
     };
 
     // ============================================================
     // 🔄 TOGGLE ACTIVA
     // ============================================================
     const toggleActiva = async (id: number, estadoActual: boolean) => {
+        if (operacionOfertaId !== null) return;
         const nuevoEstado = !estadoActual;
-        const { error } = await supabase
-            .from('ofertas')
-            .update({ activa: nuevoEstado })
-            .eq('id', id);
-        if (!error) {
-            cargarOfertas();
-        } else {
+        setOperacionOfertaId(id);
+        try {
+            const { data, error } = await supabase
+                .from('ofertas')
+                .update({ activa: nuevoEstado })
+                .eq('id', id)
+                .select('id, activa')
+                .maybeSingle();
+            if (error) throw error;
+            if (!data) {
+                throw new Error('No se modificó el estado. Verificá que la oferta exista y que tu cuenta tenga permisos de administrador.');
+            }
+            setOfertas(actuales => actuales.map(oferta =>
+                oferta.id === id ? { ...oferta, activa: data.activa } : oferta
+            ));
+        } catch (error) {
             console.error('❌ Error cambiando estado:', error);
+            Alert.alert(
+                'No se pudo cambiar el estado',
+                error instanceof Error ? error.message : 'Ocurrió un error inesperado.',
+            );
+        } finally {
+            setOperacionOfertaId(null);
         }
     };
 
@@ -477,6 +523,7 @@ export default function PantallaGestionOfertas(props: any) {
     // ❌ CERRAR MODAL
     // ============================================================
     const cerrarModal = () => {
+        if (guardandoOferta || subiendoImagen) return;
         setModalVisible(false);
         setTimeout(() => {
             setTitulo('');
@@ -526,17 +573,18 @@ export default function PantallaGestionOfertas(props: any) {
     // ============================================================
     // 🖼️ RENDER DE OFERTA
     // ============================================================
-    const renderOferta = ({ item, index }: { item: Oferta; index: number }) => {
+    const renderOferta = ({ item }: { item: Oferta }) => {
         const itemFade = fadeAnim.interpolate({
             inputRange: [0, 1],
             outputRange: [0.2, 1],
         });
         const itemSlide = slideUpAnim.interpolate({
             inputRange: [0, 1],
-            outputRange: [20 * (index + 1), 0],
+            outputRange: [20, 0],
         });
 
         const imagenAltura = isTablet ? 180 : isSmallPhone ? 120 : 150;
+        const operacionPendiente = operacionOfertaId === item.id;
 
         return (
             <Animated.View
@@ -581,19 +629,29 @@ export default function PantallaGestionOfertas(props: any) {
                             </Text>
                         </View>
                         <View style={estilos.tarjetaAcciones}>
-                            <Switch
-                                value={item.activa}
-                                onValueChange={() => toggleActiva(item.id, item.activa)}
-                                trackColor={{ false: DESIGN.colors.border, true: DESIGN.colors.verde }}
-                                thumbColor={item.activa ? DESIGN.colors.surface : DESIGN.colors.surface}
-                            />
+                            {operacionPendiente ? (
+                                <ActivityIndicator size="small" color={DESIGN.colors.accentSecondary} />
+                            ) : (
+                                <Switch
+                                    value={item.activa}
+                                    onValueChange={() => void toggleActiva(item.id, item.activa)}
+                                    disabled={operacionOfertaId !== null}
+                                    accessibilityLabel={item.activa ? 'Desactivar oferta' : 'Activar oferta'}
+                                    trackColor={{ false: DESIGN.colors.border, true: DESIGN.colors.verde }}
+                                    thumbColor={DESIGN.colors.surface}
+                                />
+                            )}
                             <TouchableOpacity
                                 style={[estilos.botonAccion, {
                                     backgroundColor: DESIGN.colors.accentSecondary + '15',
                                     padding: isTablet ? 10 : isSmallPhone ? 6 : 8,
                                     borderRadius: isTablet ? 10 : isSmallPhone ? 6 : 8,
+                                    opacity: operacionOfertaId !== null ? 0.5 : 1,
                                 }]}
                                 onPress={() => abrirFormulario(item)}
+                                disabled={operacionOfertaId !== null}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Editar oferta ${item.titulo}`}
                                 activeOpacity={0.7}
                             >
                                 <Ionicons name="create" size={isTablet ? 22 : isSmallPhone ? 16 : 20} color={DESIGN.colors.accentSecondary} />
@@ -603,8 +661,12 @@ export default function PantallaGestionOfertas(props: any) {
                                     backgroundColor: DESIGN.colors.accent + '15',
                                     padding: isTablet ? 10 : isSmallPhone ? 6 : 8,
                                     borderRadius: isTablet ? 10 : isSmallPhone ? 6 : 8,
+                                    opacity: operacionOfertaId !== null ? 0.5 : 1,
                                 }]}
                                 onPress={() => eliminarOferta(item.id, item.titulo)}
+                                disabled={operacionOfertaId !== null}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Eliminar oferta ${item.titulo}`}
                                 activeOpacity={0.7}
                             >
                                 <Ionicons name="trash" size={isTablet ? 22 : isSmallPhone ? 16 : 20} color={DESIGN.colors.accent} />
@@ -720,6 +782,15 @@ export default function PantallaGestionOfertas(props: any) {
                 </View>
             </LinearGradient>
 
+            {errorCarga && ofertas.length > 0 && (
+                <View style={[estilos.errorBanner, { marginHorizontal: paddingHorizontal }]}>
+                    <Text style={estilos.errorBannerTexto}>No se pudo actualizar la lista.</Text>
+                    <TouchableOpacity onPress={() => void cargarOfertas()} accessibilityRole="button">
+                        <Text style={estilos.errorBannerAccion}>Reintentar</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
+
             <FlatList
                 data={ofertas}
                 keyExtractor={item => item.id.toString()}
@@ -732,6 +803,10 @@ export default function PantallaGestionOfertas(props: any) {
                         paddingTop: isTablet ? 8 : 4,
                     }
                 ]}
+                initialNumToRender={isSmallPhone ? 4 : 6}
+                maxToRenderPerBatch={6}
+                windowSize={7}
+                removeClippedSubviews={false}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl
@@ -743,13 +818,38 @@ export default function PantallaGestionOfertas(props: any) {
                 }
                 ListEmptyComponent={
                     <View style={estilos.vacioContenedor}>
-                        <Ionicons name="pricetag-outline" size={isTablet ? 80 : 60} color={DESIGN.colors.textTertiary} />
-                        <Text style={[estilos.vacio, { fontSize: isTablet ? 18 : isSmallPhone ? 14 : 16 }]}>
-                            No hay ofertas
-                        </Text>
-                        <Text style={[estilos.vacioSubtexto, { fontSize: isTablet ? 14 : isSmallPhone ? 11 : 12 }]}>
-                            Crea tu primera oferta presionando el botón +
-                        </Text>
+                        {cargando ? (
+                            <>
+                                <ActivityIndicator size="large" color={DESIGN.colors.accent} />
+                                <Text style={[estilos.vacio, { fontSize: isSmallPhone ? 14 : 16 }]}>
+                                    Cargando ofertas...
+                                </Text>
+                            </>
+                        ) : errorCarga ? (
+                            <>
+                                <Ionicons name="cloud-offline-outline" size={isTablet ? 64 : 52} color={DESIGN.colors.textTertiary} />
+                                <Text style={[estilos.vacio, { fontSize: isSmallPhone ? 14 : 16 }]}>
+                                    No pudimos cargar las ofertas
+                                </Text>
+                                <TouchableOpacity
+                                    style={estilos.botonReintentar}
+                                    onPress={() => void cargarOfertas()}
+                                    accessibilityRole="button"
+                                >
+                                    <Text style={estilos.botonReintentarTexto}>Reintentar</Text>
+                                </TouchableOpacity>
+                            </>
+                        ) : (
+                            <>
+                                <Ionicons name="pricetag-outline" size={isTablet ? 80 : 60} color={DESIGN.colors.textTertiary} />
+                                <Text style={[estilos.vacio, { fontSize: isTablet ? 18 : isSmallPhone ? 14 : 16 }]}>
+                                    No hay ofertas
+                                </Text>
+                                <Text style={[estilos.vacioSubtexto, { fontSize: isTablet ? 14 : isSmallPhone ? 11 : 12 }]}>
+                                    Crea tu primera oferta presionando el botón +
+                                </Text>
+                            </>
+                        )}
                     </View>
                 }
             />
@@ -795,6 +895,7 @@ export default function PantallaGestionOfertas(props: any) {
 
                             <ScrollView
                                 style={estilos.modalScroll}
+                                pointerEvents={guardandoOferta ? 'none' : 'auto'}
                                 showsVerticalScrollIndicator={false}
                                 contentContainerStyle={{ paddingBottom: 10 }}
                             >
@@ -1025,8 +1126,10 @@ export default function PantallaGestionOfertas(props: any) {
                                         borderRadius: isTablet ? 14 : isSmallPhone ? 10 : 12,
                                         borderColor: DESIGN.colors.border,
                                         backgroundColor: DESIGN.colors.surfaceHover,
+                                        opacity: guardandoOferta || subiendoImagen ? 0.6 : 1,
                                     }]}
                                     onPress={cerrarModal}
+                                    disabled={guardandoOferta || subiendoImagen}
                                     activeOpacity={0.7}
                                 >
                                     <Ionicons name="close" size={isTablet ? 22 : isSmallPhone ? 16 : 20} color={DESIGN.colors.textSecondary} />
@@ -1043,8 +1146,10 @@ export default function PantallaGestionOfertas(props: any) {
                                         paddingVertical: isTablet ? 16 : isSmallPhone ? 10 : 14,
                                         borderRadius: isTablet ? 14 : isSmallPhone ? 10 : 12,
                                         overflow: 'hidden',
+                                        opacity: guardandoOferta || subiendoImagen ? 0.7 : 1,
                                     }]}
                                     onPress={guardarOferta}
+                                    disabled={guardandoOferta || subiendoImagen}
                                     activeOpacity={0.7}
                                 >
                                     <LinearGradient
@@ -1053,12 +1158,16 @@ export default function PantallaGestionOfertas(props: any) {
                                         start={{ x: 0, y: 0 }}
                                         end={{ x: 1, y: 0 }}
                                     >
-                                        <Ionicons name="save" size={isTablet ? 22 : isSmallPhone ? 16 : 20} color={DESIGN.colors.surface} />
+                                        {guardandoOferta || subiendoImagen ? (
+                                            <ActivityIndicator size="small" color={DESIGN.colors.surface} />
+                                        ) : (
+                                            <Ionicons name="save" size={isTablet ? 22 : isSmallPhone ? 16 : 20} color={DESIGN.colors.surface} />
+                                        )}
                                         <Text style={[estilos.modalGuardarTexto, {
                                             fontSize: isTablet ? 16 : isSmallPhone ? 13 : 14,
                                             color: DESIGN.colors.surface,
                                         }]}>
-                                            {ofertaEditando ? 'Actualizar' : 'Crear'}
+                                            {subiendoImagen ? 'Subiendo imagen...' : guardandoOferta ? 'Guardando...' : ofertaEditando ? 'Actualizar' : 'Crear'}
                                         </Text>
                                     </LinearGradient>
                                 </TouchableOpacity>
@@ -1133,6 +1242,26 @@ const estilos = StyleSheet.create({
     vacioContenedor: { alignItems: 'center', justifyContent: 'center', paddingVertical: 80 },
     vacio: { color: DESIGN.colors.text, fontWeight: '600', marginTop: 16, textAlign: 'center' },
     vacioSubtexto: { color: DESIGN.colors.textSecondary, textAlign: 'center', marginTop: 4, opacity: 0.6 },
+    errorBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginTop: 8,
+        borderRadius: 10,
+        backgroundColor: DESIGN.colors.accent + '12',
+    },
+    errorBannerTexto: { color: DESIGN.colors.accent, fontWeight: '600', flexShrink: 1 },
+    errorBannerAccion: { color: DESIGN.colors.accent, fontWeight: '700', marginLeft: 12 },
+    botonReintentar: {
+        marginTop: 14,
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 10,
+        backgroundColor: DESIGN.colors.accent,
+    },
+    botonReintentarTexto: { color: DESIGN.colors.surface, fontWeight: '700' },
     modalFondo: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
     modalBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' },
     modalKeyboard: { width: '100%', alignItems: 'center' },

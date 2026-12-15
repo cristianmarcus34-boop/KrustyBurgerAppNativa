@@ -238,6 +238,7 @@ const ProductCard = memo(function ProductCard({
   };
 
   if (item.id < 0) return <View style={{ width: cardWidth }} />;
+  const disponible = item.disponible !== false;
 
   return (
     <Animated2.View
@@ -298,7 +299,30 @@ const ProductCard = memo(function ProductCard({
             end={{ x: 0, y: 1 }}
           />
 
-          {item.incluye_papas && (
+          {!disponible && (
+            <>
+              <View
+                pointerEvents="none"
+                style={[
+                  estilos.productImageSinStockOverlay,
+                  { backgroundColor: colores.isDark ? colores.fondo : colores.text, opacity: 0.38 },
+                ]}
+              />
+              <View
+                style={[
+                  estilos.badgeSinStock,
+                  { backgroundColor: colores.surface, borderColor: colores.border },
+                ]}
+              >
+                <Ionicons name="close-circle" size={14} color={colores.accent} />
+                <Text style={[estilos.badgeSinStockTexto, { color: colores.accent }]}>
+                  SIN STOCK
+                </Text>
+              </View>
+            </>
+          )}
+
+          {item.incluye_papas && disponible && (
             <View
               style={[
                 estilos.badgeConPapas,
@@ -353,7 +377,7 @@ const ProductCard = memo(function ProductCard({
           <Text
             style={[
               estilos.productName,
-              { fontSize: tamanos.productNameSize, color: colores.text },
+              { fontSize: tamanos.productNameSize, color: disponible ? colores.text : colores.textSecondary },
             ]}
             numberOfLines={1}
             allowFontScaling={false}
@@ -363,7 +387,7 @@ const ProductCard = memo(function ProductCard({
           <Text
             style={[
               estilos.productDesc,
-              { fontSize: tamanos.productDescSize, color: colores.textSecondary },
+              { fontSize: tamanos.productDescSize, color: disponible ? colores.textSecondary : colores.textTertiary },
             ]}
             numberOfLines={2}
             allowFontScaling={false}
@@ -376,7 +400,7 @@ const ProductCard = memo(function ProductCard({
               <Text
                 style={[
                   estilos.productPrice,
-                  { fontSize: tamanos.productPriceSize, color: colores.accent },
+                  { fontSize: tamanos.productPriceSize, color: disponible ? colores.accent : colores.textTertiary },
                 ]}
                 allowFontScaling={false}
               >
@@ -392,15 +416,20 @@ const ProductCard = memo(function ProductCard({
                   width: tamanos.addButtonSize,
                   height: tamanos.addButtonSize,
                   borderRadius: tamanos.addButtonSize / 2,
-                  backgroundColor: estaAgregado ? colores.verde : colores.accent,
+                  backgroundColor: disponible
+                    ? (estaAgregado ? colores.verde : colores.accent)
+                    : colores.surfaceHover,
                 },
               ]}
+              disabled={!disponible}
+              accessibilityRole="button"
+              accessibilityLabel={disponible ? `Agregar ${item.nombre} al carrito` : `${item.nombre}, sin stock`}
               activeOpacity={0.85}
             >
               <Ionicons
-                name={estaAgregado ? 'checkmark' : 'add'}
+                name={!disponible ? 'close' : estaAgregado ? 'checkmark' : 'add'}
                 size={tamanos.addIconSize}
-                color={colores.surface}
+                color={!disponible ? colores.textTertiary : colores.surface}
               />
             </TouchableOpacity>
           </View>
@@ -415,6 +444,7 @@ const ProductCard = memo(function ProductCard({
     prev.item.precio === next.item.precio &&
     prev.item.imagen === next.item.imagen &&
     prev.item.incluye_papas === next.item.incluye_papas &&
+    prev.item.disponible === next.item.disponible &&
     prev.estaAgregado === next.estaAgregado &&
     prev.esFavorito === next.esFavorito &&
     prev.cardWidth === next.cardWidth &&
@@ -550,7 +580,9 @@ export default function PantallaMenu(props: any) {
   const cargarProductos = useCallback(async () => {
     setCargando(true);
     try {
-      let consulta = supabase.from('productos').select('*');
+      let consulta = supabase
+        .from('productos')
+        .select('*');
       if (categoriaSeleccionada !== 'Todas') {
         const valores = MAPA_CATEGORIAS[categoriaSeleccionada] || [categoriaSeleccionada];
         consulta = consulta.in('categoria', valores);
@@ -664,6 +696,7 @@ export default function PantallaMenu(props: any) {
 
   const handleAgregarProducto = useCallback(
     (item: Producto) => {
+      if (item.disponible === false) return;
       const id = item.id;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
       setAgregados((prev) => ({ ...prev, [id]: true }));
@@ -1412,6 +1445,31 @@ const crearEstilos = (colores: PaletaTema) =>
       right: 0,
       bottom: 0,
       height: '50%',
+    },
+    productImageSinStockOverlay: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    },
+    badgeSinStock: {
+      position: 'absolute',
+      left: 10,
+      bottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      borderWidth: 1,
+      elevation: 2,
+    },
+    badgeSinStockTexto: {
+      fontFamily: FUENTES.display,
+      fontSize: 10,
+      letterSpacing: 0.6,
     },
     badgeConPapas: {
       position: 'absolute',

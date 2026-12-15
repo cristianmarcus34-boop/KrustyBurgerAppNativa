@@ -656,6 +656,7 @@ export default function PantallaCarrito(props: any) {
 
   const total = calcularTotal();
   const totalProductos = elementos.reduce((sum, item) => sum + item.cantidad, 0);
+  const hayProductosEnCarrito = elementos.length > 0;
 
   // ============================================================
   // REGLAS DE PUNTOS
@@ -739,7 +740,7 @@ export default function PantallaCarrito(props: any) {
   }, []);
 
   useEffect(() => {
-    if (ubicacionGuardada && elementos.length > 0) {
+    if (ubicacionGuardada && hayProductosEnCarrito) {
       calcularEnvioEstimado();
     } else {
       setCostoEnvioEstimado(0);
@@ -748,7 +749,11 @@ export default function PantallaCarrito(props: any) {
       setEnvioDisponible(true);
       setMensajeEnvio('');
     }
-  }, [ubicacionGuardada, elementos.length]);
+  }, [
+    ubicacionGuardada?.latitude,
+    ubicacionGuardada?.longitude,
+    hayProductosEnCarrito,
+  ]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1618,17 +1623,17 @@ export default function PantallaCarrito(props: any) {
                 </Text>
               </View>
 
-              {!calculandoEnvio && (
-                <View style={estilos.summaryRow}>
-                  <Text
-                    style={[
-                      estilos.summaryLabel,
-                      { color: colores.textSecondary, fontSize: tamanos.summaryLabelSize },
-                    ]}
-                    allowFontScaling={false}
-                  >
-                    Envío
-                  </Text>
+              <View style={estilos.summaryRow}>
+                <Text
+                  style={[
+                    estilos.summaryLabel,
+                    { color: colores.textSecondary, fontSize: tamanos.summaryLabelSize },
+                  ]}
+                  allowFontScaling={false}
+                >
+                  Envío
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: TOKENS.spacing.xs }}>
                   <Text
                     style={[
                       estilos.summaryValue,
@@ -1639,14 +1644,20 @@ export default function PantallaCarrito(props: any) {
                     ]}
                     allowFontScaling={false}
                   >
-                    {envioGratisPorPuntos || envioGratisPorCupon || envioGratisNivel
-                      ? 'GRATIS'
-                      : envioDisponible
-                        ? formatearPrecio(costoEnvioEstimado)
-                        : mensajeEnvio || '$0'}
+                    {calculandoEnvio && distanciaEstimada === null && !mensajeEnvio &&
+                      !envioGratisPorPuntos && !envioGratisPorCupon && !envioGratisNivel
+                      ? 'Calculando…'
+                      : envioGratisPorPuntos || envioGratisPorCupon || envioGratisNivel
+                        ? 'GRATIS'
+                        : envioDisponible
+                          ? formatearPrecio(costoEnvioEstimado)
+                          : mensajeEnvio || '$0'}
                   </Text>
+                  {calculandoEnvio && (
+                    <ActivityIndicator size="small" color={colores.accent} />
+                  )}
                 </View>
-              )}
+              </View>
 
               {descuentoNivel > 0 && (
                 <View style={estilos.summaryRow}>

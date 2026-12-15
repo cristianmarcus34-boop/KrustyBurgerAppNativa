@@ -10,8 +10,9 @@ import {
   RefreshControl,
   FlatList,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
+import { Image as CachedImage } from 'expo-image';
+import { useShallow } from 'zustand/react/shallow';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +20,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  useAnimatedScrollHandler,
   withSpring,
   withSequence,
   withRepeat,
@@ -30,13 +30,14 @@ import Animated, {
 import { Shadow } from 'react-native-shadow-2';
 import * as Haptics from 'expo-haptics';
 import Toast from 'react-native-toast-message';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { tiendaCarrito } from '../../stores/tiendaCarrito';
 import { tiendaFavoritos } from '../../stores/tiendaFavoritos';
 import { supabase } from '../../lib/supabase';
-import { useResponsive } from '../../lib/colores';
-import { useColores, type PaletaTema } from '../../lib/theme';
+import { TOKENS, useResponsive } from '../../lib/colores';
+import { useColores, useTema, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import { formatearPrecio } from '../../lib/formateador';
 
@@ -62,10 +63,12 @@ const acompanantesImg = require('../../assets/imagenes/categorias/acompanantes.j
 const ofertasImg = require('../../assets/imagenes/categorias/ofertas.jpg');
 const logoKrusty = require('../../assets/icon.png');
 const springfieldFondo = require('../../assets/imagenes/simpsons/springfieldbannerinicio.jpg');
+const sonidoFantasma = require('../../assets/sounds/risa-krusty.mp3');
 
 // ✅ Constantes para hero portada
 const HERO_ID = '00000000-0000-0000-0000-000000000001';
 const AUTO_SCROLL_MS = 3000;
+const FAVORITOS_FOCUS_CACHE_MS = 30_000;
 
 // ============================================================
 // 🔄 NORMALIZACIÓN DE CATEGORÍAS (DB → App)
@@ -247,6 +250,8 @@ interface OfertaInicio {
   precio_original?: number | string | null;
   precio_oferta?: number | string | null;
   imagen?: string;
+  fecha_inicio?: string | null;
+  fecha_fin?: string | null;
 }
 
 interface FavoritoConOrigen {
@@ -503,24 +508,122 @@ const SectionHeader: React.FC<{
 );
 
 export default function PantallaInicio(props: any) {
-  const { perfil, esAdministrador, sesion, actualizarPerfil } = tiendaAutenticacion();
-  const { agregarProducto } = tiendaCarrito();
+  const { perfil, esAdministrador, sesion, actualizarPerfil } = tiendaAutenticacion(
+    useShallow((state) => ({
+      perfil: state.perfil,
+      esAdministrador: state.esAdministrador,
+      sesion: state.sesion,
+      actualizarPerfil: state.actualizarPerfil,
+    })),
+  );
+  const agregarProducto = tiendaCarrito((state) => state.agregarProducto);
   const {
     favoritosManuales,
     topRanking,
     cargando: cargandoFavoritos,
     cargarFavoritos,
     limpiarFavoritos,
-  } = tiendaFavoritos();
+  } = tiendaFavoritos(
+    useShallow((state) => ({
+      favoritosManuales: state.favoritosManuales,
+      topRanking: state.topRanking,
+      cargando: state.cargando,
+      cargarFavoritos: state.cargarFavoritos,
+      limpiarFavoritos: state.limpiarFavoritos,
+    })),
+  );
 
   const responsive = useResponsive();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   // ✅ TEMA
+  const { esOscuro, setModo } = useTema();
   const colores = useColores();
   const estilos = useMemo(() => crearEstilos(colores), [colores]);
   const CATEGORIAS = useMemo(() => construirCategorias(colores), [colores]);
+  const reproductorFantasmaRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
+  const suscripcionSonidoRef = useRef<{ remove: () => void } | null>(null);
+  const modoAudioListoRef = useRef<Promise<void>>(Promise.resolve());
+
+  const reproducirSonidoFantasma = useCallback(async () => {
+    try {
+      await modoAudioListoRef.current;
+
+      suscripcionSonidoRef.current?.remove();
+      suscripcionSonidoRef.current = null;
+      reproductorFantasmaRef.current?.remove();
+
+      const reproductor = createAudioPlayer(sonidoFantasma, { updateInterval: 100 });
+      reproductorFantasmaRef.current = reproductor;
+      reproductor.volume = 1;
+
+      let inicioReproduccion = false;
+      let suscripcion: { remove: () => void } | null = null;
+      const liberarReproductor = () => {
+        suscripcion?.remove();
+        if (suscripcionSonidoRef.current === suscripcion) {
+          suscripcionSonidoRef.current = null;
+        }
+        reproductor.remove();
+        if (reproductorFantasmaRef.current === reproductor) {
+          reproductorFantasmaRef.current = null;
+        }
+      };
+
+      suscripcion = reproductor.addListener('playbackStatusUpdate', (status) => {
+        if (status.error) {
+          console.error('Error reproduciendo el sonido del tema oscuro:', status.error);
+          liberarReproductor();
+          return;
+        }
+        if (status.isLoaded && !inicioReproduccion) {
+          inicioReproduccion = true;
+          reproductor.play();
+        }
+        if (status.didJustFinish) {
+          liberarReproductor();
+        }
+      });
+      suscripcionSonidoRef.current = suscripcion;
+
+      if (reproductor.isLoaded && !inicioReproduccion) {
+        inicioReproduccion = true;
+        reproductor.play();
+      }
+    } catch (error) {
+      console.error('No se pudo reproducir el sonido del tema oscuro:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    modoAudioListoRef.current = setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionMode: 'mixWithOthers',
+    }).catch((error) => {
+      console.error('No se pudo configurar el audio del efecto de tema:', error);
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      suscripcionSonidoRef.current?.remove();
+      reproductorFantasmaRef.current?.remove();
+      suscripcionSonidoRef.current = null;
+      reproductorFantasmaRef.current = null;
+    };
+  }, []);
+
+  const cambiarTema = useCallback(() => {
+    const activarOscuro = !esOscuro;
+    void setModo(activarOscuro ? 'oscuro' : 'claro');
+
+    if (activarOscuro) {
+      requestAnimationFrame(() => {
+        void reproducirSonidoFantasma();
+      });
+    }
+  }, [esOscuro, reproducirSonidoFantasma, setModo]);
 
   const tamanos = useMemo(
     () =>
@@ -540,6 +643,8 @@ export default function PantallaInicio(props: any) {
   const [refrescando, setRefrescando] = useState(false);
   const [cantidadProductos, setCantidadProductos] = useState<Record<string, number>>({});
   const [ofertaActiva, setOfertaActiva] = useState(0);
+  const [favoritosCargadosParaUsuario, setFavoritosCargadosParaUsuario] = useState<string | null>(null);
+  const ultimaCargaFavoritosRef = useRef<{ usuarioId: string; timestamp: number } | null>(null);
 
   // 🆕 Estado para la portada del hero
   const [portada, setPortada] = useState<HeroPortada | null>(null);
@@ -571,18 +676,6 @@ export default function PantallaInicio(props: any) {
 
   const headerOpacity = useSharedValue(0);
   const headerTranslate = useSharedValue(-10);
-
-  const scrollY = useSharedValue(0);
-  const scrollHandler = useAnimatedScrollHandler((e) => {
-    scrollY.value = e.contentOffset.y;
-  });
-
-  const headerStyle = useAnimatedStyle(() => {
-    const progress = Math.min(Math.max(scrollY.value / 120, 0), 1);
-    return {
-      opacity: 1 - progress * 0.15,
-    };
-  });
 
   // ============================================================
   // 🚀 PERMISOS ONBOARDING
@@ -719,8 +812,32 @@ export default function PantallaInicio(props: any) {
   useFocusEffect(
     useCallback(() => {
       if (perfil?.id) {
-        cargarFavoritos(perfil.id).catch((err) => console.error('❌ favoritos:', err));
+        const usuarioId = String(perfil.id);
+        const ultimaCarga = ultimaCargaFavoritosRef.current;
+        if (
+          ultimaCarga?.usuarioId === usuarioId &&
+          Date.now() - ultimaCarga.timestamp < FAVORITOS_FOCUS_CACHE_MS
+        ) {
+          return;
+        }
+        ultimaCargaFavoritosRef.current = { usuarioId, timestamp: Date.now() };
+        cargarFavoritos(perfil.id)
+          .then(() => {
+            const usuarioActual = tiendaAutenticacion.getState().perfil?.id;
+            if (usuarioActual != null && String(usuarioActual) === usuarioId) {
+              ultimaCargaFavoritosRef.current = { usuarioId, timestamp: Date.now() };
+              setFavoritosCargadosParaUsuario(usuarioId);
+            }
+          })
+          .catch((err) => {
+            if (ultimaCargaFavoritosRef.current?.usuarioId === usuarioId) {
+              ultimaCargaFavoritosRef.current = null;
+            }
+            console.error('❌ favoritos:', err);
+          });
       } else {
+        ultimaCargaFavoritosRef.current = null;
+        setFavoritosCargadosParaUsuario(null);
         limpiarFavoritos();
       }
       return () => { };
@@ -748,7 +865,7 @@ export default function PantallaInicio(props: any) {
     try {
       const { data, error } = await supabase
         .from('ofertas')
-        .select('*')
+        .select('id, titulo, descripcion, descuento, precio_original, precio_oferta, imagen, fecha_inicio, fecha_fin')
         .eq('activa', true)
         .limit(10);
       if (error) throw error;
@@ -854,6 +971,12 @@ export default function PantallaInicio(props: any) {
     const promesas: Promise<any>[] = [cargarPortada(), cargarOfertas(), cargarCantidadProductos()];
     if (perfil?.id) promesas.push(cargarFavoritos(perfil.id));
     await Promise.allSettled(promesas);
+    if (perfil?.id) {
+      ultimaCargaFavoritosRef.current = {
+        usuarioId: String(perfil.id),
+        timestamp: Date.now(),
+      };
+    }
     setRefrescando(false);
   }, [cargarPortada, cargarOfertas, cargarCantidadProductos, cargarFavoritos, perfil?.id]);
 
@@ -861,7 +984,10 @@ export default function PantallaInicio(props: any) {
     () => unificarFavoritos(favoritosManuales, topRanking, 10),
     [favoritosManuales, topRanking],
   );
+  const ofertasCarrusel = useMemo(() => ofertas.slice(0, 6), [ofertas]);
   const tieneFavoritos = favoritosUnificados.length > 0;
+  const favoritosDelUsuarioActual =
+    perfil?.id != null && favoritosCargadosParaUsuario === String(perfil.id);
   const todosSonManuales = favoritosUnificados.every((f) => f.origen === 'manual');
 
   const padding = tamanos.padding;
@@ -869,10 +995,8 @@ export default function PantallaInicio(props: any) {
   const avatarUrl = perfil?.avatar_url;
 
   // ✅ Datos del hero
-  const heroImagen = portada?.imagen_url || springfieldFondo;
   const heroTitulo = portada?.titulo?.trim();
   const heroSubtitulo = portada?.subtitulo?.trim();
-  const heroEsRemota = !!portada?.imagen_url;
 
   const handlePressAvatar = () => {
     if (!sesion || !perfil?.id) return;
@@ -1005,11 +1129,24 @@ export default function PantallaInicio(props: any) {
                   { height: tamanos.favoritoImageHeight },
                 ]}
               >
-                <Image
-                  source={{ uri: producto.imagen || 'https://via.placeholder.com/300' }}
-                  style={estilos.favoritoImagen}
-                  resizeMode="cover"
-                />
+                {producto.imagen ? (
+                  <CachedImage
+                    source={{ uri: producto.imagen }}
+                    style={estilos.favoritoImagen}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={150}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      estilos.favoritoImageFallback,
+                      { backgroundColor: colores.surfaceHover },
+                    ]}
+                  >
+                    <Ionicons name="fast-food-outline" size={34} color={colores.textTertiary} />
+                  </View>
+                )}
                 <LinearGradient
                   colors={['transparent', 'rgba(0,0,0,0.35)']}
                   style={StyleSheet.absoluteFill}
@@ -1095,13 +1232,15 @@ export default function PantallaInicio(props: any) {
         />
         {item.imagen ? (
           <View style={estilos.ofertaImageWrap}>
-            <Image
+            <CachedImage
               source={{ uri: item.imagen }}
               style={[
                 estilos.ofertaImagen,
                 { width: tamanos.ofertaImageSize, height: tamanos.ofertaImageSize },
               ]}
-              resizeMode="cover"
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={150}
             />
             <LinearGradient
               colors={['transparent', 'rgba(0,0,0,0.2)']}
@@ -1197,8 +1336,6 @@ export default function PantallaInicio(props: any) {
 
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
         contentContainerStyle={[
           estilos.scrollContent,
           {
@@ -1234,8 +1371,30 @@ export default function PantallaInicio(props: any) {
               },
             ]}
           >
-            {esAdministrador && (
-              <View style={estilos.headerActionsTop}>
+            <View style={estilos.headerActionsTop}>
+              <TouchableOpacity
+                style={[
+                  estilos.headerButtonTheme,
+                  {
+                    width: tamanos.adminButtonSize,
+                    height: tamanos.adminButtonSize,
+                    borderRadius: tamanos.adminButtonSize / 2,
+                  },
+                ]}
+                onPress={cambiarTema}
+                accessibilityRole="button"
+                accessibilityLabel={esOscuro ? 'Activar modo claro' : 'Activar modo oscuro'}
+                accessibilityHint={esOscuro ? undefined : 'Al activar el modo oscuro sonará un efecto de fantasma.'}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name={esOscuro ? 'sunny-outline' : 'moon-outline'}
+                  size={tamanos.adminButtonSize * 0.45}
+                  color={colores.accent}
+                />
+              </TouchableOpacity>
+
+              {esAdministrador && (
                 <TouchableOpacity
                   style={[
                     estilos.headerButtonAdmin,
@@ -1269,8 +1428,8 @@ export default function PantallaInicio(props: any) {
                     />
                   </LinearGradient>
                 </TouchableOpacity>
-              </View>
-            )}
+              )}
+            </View>
 
             <View style={estilos.logoWrap}>
               <View
@@ -1329,7 +1488,7 @@ export default function PantallaInicio(props: any) {
                 >
                   <View style={estilos.avatarRing}>
                     {avatarUrl ? (
-                      <Image
+                      <CachedImage
                         source={{ uri: avatarUrl }}
                         style={[
                           estilos.avatar,
@@ -1339,7 +1498,9 @@ export default function PantallaInicio(props: any) {
                             borderRadius: tamanos.avatarSize / 2,
                           },
                         ]}
-                        resizeMode="cover"
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={150}
                       />
                     ) : (
                       <View
@@ -1399,11 +1560,21 @@ export default function PantallaInicio(props: any) {
                 { height: tamanos.heroHeight, backgroundColor: colores.surface },
               ]}
             >
-              <Image
-                source={heroEsRemota ? { uri: heroImagen } : (heroImagen as any)}
-                style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
-                resizeMode="cover"
-              />
+              {portada?.imagen_url ? (
+                <CachedImage
+                  source={{ uri: portada.imagen_url }}
+                  style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  transition={180}
+                />
+              ) : (
+                <Image
+                  source={springfieldFondo}
+                  style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+                  resizeMode="cover"
+                />
+              )}
               {(heroTitulo || heroSubtitulo) && (
                 <>
                   <LinearGradient
@@ -1472,7 +1643,7 @@ export default function PantallaInicio(props: any) {
         </View>
 
         {/* ============ FAVORITOS ============ */}
-        {cargandoFavoritos && sesion && (
+        {cargandoFavoritos && sesion && !favoritosDelUsuarioActual && (
           <View style={[estilos.seccionContainer, { paddingHorizontal: padding }]}>
             <View style={estilos.horizontalList}>
               <SkeletonCard
@@ -1485,7 +1656,7 @@ export default function PantallaInicio(props: any) {
           </View>
         )}
 
-        {!cargandoFavoritos && tieneFavoritos && (
+        {favoritosDelUsuarioActual && tieneFavoritos && (
           <View style={estilos.seccionContainer}>
             <SectionHeader
               titulo={todosSonManuales ? 'Tus Favoritos' : 'Favoritos y top'}
@@ -1556,7 +1727,7 @@ export default function PantallaInicio(props: any) {
               <FlatList
                 ref={ofertasRef}
                 horizontal
-                data={ofertas.slice(0, 6)}
+                data={ofertasCarrusel}
                 keyExtractor={(item) => item.id.toString()}
                 renderItem={renderOferta}
                 showsHorizontalScrollIndicator={false}
@@ -1582,7 +1753,7 @@ export default function PantallaInicio(props: any) {
               />
               {ofertas.length > 1 && (
                 <View style={estilos.dotsContainer}>
-                  {ofertas.slice(0, 6).map((_, i) => (
+                  {ofertasCarrusel.map((_, i) => (
                     <View
                       key={i}
                       style={[estilos.dot, i === ofertaActiva && estilos.dotActive]}
@@ -1776,6 +1947,14 @@ const crearEstilos = (colores: PaletaTema) =>
       shadowRadius: 8,
       elevation: 4,
     },
+    headerButtonTheme: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colores.border,
+      backgroundColor: colores.surface,
+      ...TOKENS.shadows[colores.isDark ? 'dark' : 'light'].sm,
+    },
     headerButtonAdminGradient: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -1915,6 +2094,15 @@ const crearEstilos = (colores: PaletaTema) =>
       width: '100%',
       position: 'relative',
       backgroundColor: colores.surfaceHover,
+    },
+    favoritoImageFallback: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     favoritoImagen: { width: '100%', height: '100%' },
     favoritoBadge: {

@@ -43,7 +43,7 @@ export const tiendaFavoritos = create<EstadoFavoritos>((set, get) => ({
     cargando: false,
 
     // ============================================================
-    // 🔄 CARGAR: trae los dos sets por separado
+    // 🔄 CARGAR: solicita favoritos manuales y ranking en paralelo
     // ============================================================
     cargarFavoritos: async (usuarioId) => {
         if (!usuarioId) {
@@ -55,20 +55,37 @@ export const tiendaFavoritos = create<EstadoFavoritos>((set, get) => ({
         try {
             set({ cargando: true });
 
-            // 1. Traer TODOS los registros del usuario (id, producto_id, contador, es_favorito)
-            const { data: filas, error } = await supabase
-                .from('favoritos')
-                .select('id, producto_id, contador, es_favorito, ultima_vez')
-                .eq('usuario_id', usuarioId)
-                .not('producto_id', 'is', null);
+            const [favoritosManualesResult, rankingResult] = await Promise.all([
+                supabase
+                    .from('favoritos')
+                    .select('producto_id')
+                    .eq('usuario_id', usuarioId)
+                    .eq('es_favorito', true)
+                    .not('producto_id', 'is', null),
+                supabase
+                    .from('favoritos')
+                    .select('producto_id')
+                    .eq('usuario_id', usuarioId)
+                    .gt('contador', 0)
+                    .not('producto_id', 'is', null)
+                    .order('contador', { ascending: false })
+                    .order('ultima_vez', { ascending: false })
+                    .limit(20),
+            ]);
 
-            if (error) {
-                console.error('❌ [Favoritos] Error cargando filas:', error);
+            if (favoritosManualesResult.error || rankingResult.error) {
+                console.error(
+                    '❌ [Favoritos] Error cargando filas:',
+                    favoritosManualesResult.error || rankingResult.error,
+                );
                 set({ cargando: false });
                 return;
             }
 
-            if (!filas || filas.length === 0) {
+            const filasManuales = favoritosManualesResult.data || [];
+            const filasRanking = rankingResult.data || [];
+
+            if (filasManuales.length === 0 && filasRanking.length === 0) {
                 console.log('ℹ️ [Favoritos] Usuario sin favoritos');
                 set({
                     favoritosManuales: [],
@@ -79,22 +96,15 @@ export const tiendaFavoritos = create<EstadoFavoritos>((set, get) => ({
                 return;
             }
 
-            // 2. Filtrar los que son favoritos manuales (corazón)
-            const idsManuales = filas
-                .filter((f: any) => f.es_favorito === true)
-                .map((f: any) => f.producto_id)
-                .filter((id: number | null): id is number => id !== null);
+            // 1. Tomar todos los productos marcados manualmente
+            const idsManuales = filasManuales
+                .map((f) => f.producto_id)
+                .filter((id): id is number => id !== null);
 
-            // 3. Armar el top 20 del ranking (ordenado por contador DESC, ultima_vez DESC)
-            const topRankingIds = [...filas]
-                .filter((f: any) => (f.contador || 0) > 0)
-                .sort((a: any, b: any) => {
-                    if (b.contador !== a.contador) return b.contador - a.contador;
-                    return new Date(b.ultima_vez).getTime() - new Date(a.ultima_vez).getTime();
-                })
-                .slice(0, 20)
-                .map((f: any) => f.producto_id)
-                .filter((id: number | null): id is number => id !== null);
+            // 2. El ranking ya llega ordenado y limitado desde la base de datos
+            const topRankingIds = filasRanking
+                .map((f) => f.producto_id)
+                .filter((id): id is number => id !== null);
 
             // 4. Juntar todos los IDs únicos de productos que necesitamos traer
             const todosLosIds = Array.from(new Set([...idsManuales, ...topRankingIds]));

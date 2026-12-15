@@ -26,13 +26,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
+import { useShallow } from 'zustand/react/shallow';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../../lib/supabase';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { DISENO, Sizes, TOKENS } from '../../lib/colores';
-import { useTema, useColores, type PaletaTema, type ModoTema } from '../../lib/theme';
+import { useColores, type PaletaTema } from '../../lib/theme';
 import { formatearPrecio } from '../../lib/formateador';
 import { normalizarEstadoPedido } from '../../lib/estadoPedido';
 import BarraProgreso from '../../components/BarraProgreso';
@@ -47,6 +48,8 @@ import { FUENTES } from '../../lib/fuentes';
 import { referidosService } from '../../services/referidosService';
 import type { ReferidoConNombre, ResumenReferidos } from '../../services/referidosService';
 
+const PERFIL_FOCUS_CACHE_MS = 30_000;
+
 // ✅ Botón reutilizable de ubicación
 import BotonUsarMiUbicacion from '../../components/BotonUsarMiUbicacion';
 import { DireccionNormalizada } from '../../utils/ubicacionHelper';
@@ -58,6 +61,7 @@ import {
 // Habilitar LayoutAnimation en Android
 if (
   Platform.OS === 'android' &&
+  !('nativeFabricUIManager' in globalThis) &&
   UIManager.setLayoutAnimationEnabledExperimental
 ) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -512,12 +516,19 @@ const SeccionColapsable: React.FC<SeccionColapsableProps> = ({
 // 🏠 COMPONENTE
 // ============================================================
 export default function PantallaPerfil(props: any) {
-  const { perfil, sesion, cerrarSesion, actualizarPerfil, cargarPerfil } = tiendaAutenticacion();
+  const { perfil, sesion, cerrarSesion, actualizarPerfil, cargarPerfil } = tiendaAutenticacion(
+    useShallow((state) => ({
+      perfil: state.perfil,
+      sesion: state.sesion,
+      cerrarSesion: state.cerrarSesion,
+      actualizarPerfil: state.actualizarPerfil,
+      cargarPerfil: state.cargarPerfil,
+    })),
+  );
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   // ✅ TEMA
-  const { modo, setModo } = useTema();
   const colores = useColores();
   const estilos = useMemo(() => crearEstilos(colores), [colores]);
 
@@ -534,6 +545,7 @@ export default function PantallaPerfil(props: any) {
 
   const {
     notificacionesPermitidas,
+    cargandoPermisos,
     verificarPermisosNotificaciones,
     activarNotificaciones,
   } = useNotificaciones();
@@ -563,6 +575,8 @@ export default function PantallaPerfil(props: any) {
   const [miReferidor, setMiReferidor] = useState<{ nombre: string } | null>(null);
   const [cargandoReferidos, setCargandoReferidos] = useState(false);
   const [errorReferidos, setErrorReferidos] = useState<string | null>(null);
+  const ultimaCargaReferidosRef = useRef<{ usuarioId: string; timestamp: number } | null>(null);
+  const ultimaCargaFocoRef = useRef<{ usuarioId: string; timestamp: number } | null>(null);
   const codigoReferidoVisible = codigoReferidoPerfil || resumenReferidos?.codigo || '';
 
   const [telefono, setTelefono] = useState('');
@@ -585,7 +599,6 @@ export default function PantallaPerfil(props: any) {
   const [historialExpandido, setHistorialExpandido] = useState(false);
   const [infoExpandida, setInfoExpandida] = useState(false);
   const [canjesExpandidos, setCanjesExpandidos] = useState(false);
-  const [aparienciaExpandida, setAparienciaExpandida] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideUpAnim = useRef(new Animated.Value(30)).current;
@@ -600,19 +613,24 @@ export default function PantallaPerfil(props: any) {
   // EFECTOS
   // ============================================================
   useEffect(() => {
-    if (perfil?.id) {
-      cargarTotalPedidos();
+    if (perfil) {
       cargarDatosPerfil();
-      cargarEstadisticas();
-      cargarNotificacionesNoLeidas();
-      cargarHistorialPuntos();
       if (perfil.avatar_url) setImagenPerfil(perfil.avatar_url);
     }
+  }, [perfil]);
+
+  useEffect(() => {
+    if (perfil?.id) {
+      cargarEstadisticas();
+    }
+  }, [perfil?.id]);
+
+  useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.timing(slideUpAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
     ]).start();
-  }, [perfil]);
+  }, [fadeAnim, slideUpAnim]);
 
   const cargarDatosReferidos = useCallback(async () => {
     if (!perfil?.id) {
@@ -654,6 +672,22 @@ export default function PantallaPerfil(props: any) {
 
   useFocusEffect(
     useCallback(() => {
+      if (!perfil?.id) {
+        ultimaCargaReferidosRef.current = null;
+        void cargarDatosReferidos();
+        return;
+      }
+
+      const usuarioId = String(perfil.id);
+      const ultimaCarga = ultimaCargaReferidosRef.current;
+      if (
+        ultimaCarga?.usuarioId === usuarioId &&
+        Date.now() - ultimaCarga.timestamp < PERFIL_FOCUS_CACHE_MS
+      ) {
+        return;
+      }
+
+      ultimaCargaReferidosRef.current = { usuarioId, timestamp: Date.now() };
       void cargarDatosReferidos();
     }, [cargarDatosReferidos]),
   );
@@ -661,9 +695,19 @@ export default function PantallaPerfil(props: any) {
   useFocusEffect(
     useCallback(() => {
       if (perfil?.id) {
-        cargarPerfil(perfil.id);
-        cargarNotificacionesNoLeidas();
-        cargarHistorialPuntos();
+        const usuarioId = String(perfil.id);
+        const ultimaCarga = ultimaCargaFocoRef.current;
+        if (
+          ultimaCarga?.usuarioId !== usuarioId ||
+          Date.now() - ultimaCarga.timestamp >= PERFIL_FOCUS_CACHE_MS
+        ) {
+          ultimaCargaFocoRef.current = { usuarioId, timestamp: Date.now() };
+          void cargarPerfil(perfil.id);
+          void cargarNotificacionesNoLeidas();
+          void cargarHistorialPuntos();
+        }
+      } else {
+        ultimaCargaFocoRef.current = null;
       }
       verificarPermisosNotificaciones();
     }, [perfil?.id]),
@@ -766,41 +810,34 @@ export default function PantallaPerfil(props: any) {
     }
   };
 
-  const cargarTotalPedidos = async () => {
-    if (!perfil?.id) return;
-    const { count } = await supabase
-      .from('pedidos')
-      .select('*', { count: 'exact', head: true })
-      .eq('id_de_usuario', perfil.id);
-    setTotalPedidos(count || 0);
-  };
-
   const cargarEstadisticas = async () => {
     if (!perfil?.id) return;
     setCargandoEstadisticas(true);
     try {
-      const { data: pedidos } = await supabase
-        .from('pedidos')
-        .select('total, estado')
-        .eq('id_de_usuario', perfil.id);
+      const actividadRecientePromise = cargarActividadReciente();
+      const [pedidosResult, canjesResult] = await Promise.all([
+        supabase
+          .from('pedidos')
+          .select('total, estado', { count: 'exact' })
+          .eq('id_de_usuario', perfil.id),
+        supabase
+          .from('canjes')
+          .select(`id, puntos_usados, usado_en_pedido, created_at, recompensas (nombre, tipo, valor_descuento)`, { count: 'exact' })
+          .eq('usuario_id', perfil.id)
+          .order('created_at', { ascending: false })
+          .limit(3),
+      ]);
+
+      const pedidos = pedidosResult.data;
       if (pedidos) {
         const total = pedidos
           .filter((p) => p.estado === 'entregado')
           .reduce((sum, p) => sum + (p.total || 0), 0);
         setTotalGastado(total);
-        setTotalPedidos(pedidos.length);
+        setTotalPedidos(pedidosResult.count ?? pedidos.length);
       }
-      const { count: canjesCount } = await supabase
-        .from('canjes')
-        .select('*', { count: 'exact', head: true })
-        .eq('usuario_id', perfil.id);
-      setTotalCanjes(canjesCount || 0);
-      const { data: canjes } = await supabase
-        .from('canjes')
-        .select(`id, puntos_usados, usado_en_pedido, created_at, recompensas (nombre, tipo, valor_descuento)`)
-        .eq('usuario_id', perfil.id)
-        .order('created_at', { ascending: false })
-        .limit(3);
+      setTotalCanjes(canjesResult.count || 0);
+      const canjes = canjesResult.data;
       if (canjes) {
         const canjesMapeados = canjes.map((c: any) => ({
           id: c.id,
@@ -811,7 +848,7 @@ export default function PantallaPerfil(props: any) {
         }));
         setUltimosCanjes(canjesMapeados);
       }
-      await cargarActividadReciente();
+      await actividadRecientePromise;
     } catch (error) {
       console.error('❌ Error cargando estadísticas:', error);
     } finally {
@@ -823,12 +860,21 @@ export default function PantallaPerfil(props: any) {
     if (!perfil?.id) return;
     try {
       const actividades: ActividadReciente[] = [];
-      const { data: pedidosRecientes } = await supabase
-        .from('pedidos')
-        .select('id, estado, total, creado_en')
-        .eq('id_de_usuario', perfil.id)
-        .order('creado_en', { ascending: false })
-        .limit(3);
+      const [pedidosResult, canjesResult] = await Promise.all([
+        supabase
+          .from('pedidos')
+          .select('id, estado, total, creado_en')
+          .eq('id_de_usuario', perfil.id)
+          .order('creado_en', { ascending: false })
+          .limit(3),
+        supabase
+          .from('canjes')
+          .select('id, puntos_usados, created_at, recompensas(nombre)')
+          .eq('usuario_id', perfil.id)
+          .order('created_at', { ascending: false })
+          .limit(3),
+      ]);
+      const pedidosRecientes = pedidosResult.data;
       if (pedidosRecientes) {
         pedidosRecientes.forEach((p: any) => {
           const estadoMap: Record<string, { icono: string; texto: string; color: string }> = {
@@ -852,12 +898,7 @@ export default function PantallaPerfil(props: any) {
           });
         });
       }
-      const { data: canjesRecientes } = await supabase
-        .from('canjes')
-        .select('id, puntos_usados, created_at, recompensas(nombre)')
-        .eq('usuario_id', perfil.id)
-        .order('created_at', { ascending: false })
-        .limit(3);
+      const canjesRecientes = canjesResult.data;
       if (canjesRecientes) {
         canjesRecientes.forEach((c: any) => {
           const nombreRecompensa =
@@ -881,12 +922,19 @@ export default function PantallaPerfil(props: any) {
 
   const manejarRefresh = async () => {
     setRefrescando(true);
+    if (perfil?.id) {
+      const usuarioId = String(perfil.id);
+      const timestamp = Date.now();
+      ultimaCargaReferidosRef.current = { usuarioId, timestamp };
+      ultimaCargaFocoRef.current = { usuarioId, timestamp };
+    }
     await Promise.all([
-      cargarTotalPedidos(),
       cargarDatosPerfil(),
       cargarEstadisticas(),
       cargarNotificacionesNoLeidas(),
       cargarHistorialPuntos(),
+      cargarDatosReferidos(),
+      ...(perfil?.id ? [cargarPerfil(perfil.id)] : []),
     ]);
     setRefrescando(false);
   };
@@ -1568,6 +1616,111 @@ export default function PantallaPerfil(props: any) {
             </View>
           )}
         </Animated.View>
+
+        {perfil?.id && (
+          <View
+            style={{
+              marginHorizontal: tamanos.padding,
+              marginTop: TOKENS.spacing.md,
+              padding: TOKENS.spacing.md,
+              borderRadius: TOKENS.radius.lg,
+              borderWidth: 1,
+              borderColor: notificacionesPermitidas ? colores.success + '40' : colores.border,
+              backgroundColor: colores.surface,
+              ...TOKENS.shadows[colores.isDark ? 'dark' : 'light'].sm,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: TOKENS.spacing.sm }}>
+              <View
+                style={{
+                  width: TOKENS.spacing.xl,
+                  height: TOKENS.spacing.xl,
+                  borderRadius: TOKENS.radius.full,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: (notificacionesPermitidas ? colores.success : colores.accent) + '15',
+                }}
+              >
+                <Ionicons
+                  name={notificacionesPermitidas ? 'notifications' : 'notifications-outline'}
+                  size={TOKENS.spacing.md}
+                  color={notificacionesPermitidas ? colores.success : colores.accent}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.display,
+                    fontSize: tamanos.infoTituloSize,
+                    color: colores.text,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  Notificaciones
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: FUENTES.regular,
+                    fontSize: tamanos.infoTextSize,
+                    lineHeight: TOKENS.typography.lineHeight.md,
+                    color: colores.textSecondary,
+                    marginTop: TOKENS.spacing.xs,
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                >
+                  {notificacionesPermitidas
+                    ? 'Notificaciones activadas en este dispositivo.'
+                    : 'Activá las notificaciones para no perderte nada: pedidos en camino, puntos por invitar amigos, ofertas especiales.'}
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: TOKENS.spacing.sm,
+                marginTop: TOKENS.spacing.md,
+                paddingVertical: TOKENS.spacing.sm,
+                paddingHorizontal: TOKENS.spacing.md,
+                borderRadius: TOKENS.radius.md,
+                backgroundColor: notificacionesPermitidas ? colores.success + '15' : colores.accent,
+                borderWidth: notificacionesPermitidas ? 1 : 0,
+                borderColor: notificacionesPermitidas ? colores.success + '40' : 'transparent',
+                opacity: cargandoPermisos ? 0.7 : 1,
+              }}
+              onPress={activarNotificacionesHandler}
+              disabled={cargandoPermisos || notificacionesPermitidas}
+              accessibilityRole="button"
+              accessibilityLabel={notificacionesPermitidas ? 'Notificaciones activadas' : 'Activar notificaciones'}
+              activeOpacity={0.8}
+            >
+              {cargandoPermisos ? (
+                <ActivityIndicator size="small" color={colores.blanco} />
+              ) : (
+                <Ionicons
+                  name={notificacionesPermitidas ? 'checkmark-circle' : 'notifications'}
+                  size={TOKENS.spacing.md}
+                  color={notificacionesPermitidas ? colores.success : colores.blanco}
+                />
+              )}
+              <Text
+                style={{
+                  fontFamily: FUENTES.display,
+                  fontSize: tamanos.infoEditButtonTextSize,
+                  color: notificacionesPermitidas ? colores.success : colores.blanco,
+                  includeFontPadding: false,
+                }}
+                allowFontScaling={false}
+              >
+                {notificacionesPermitidas ? 'Notificaciones activadas' : 'Activar notificaciones'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* REFERIDOS */}
         {perfil?.id && (
@@ -2541,74 +2694,6 @@ export default function PantallaPerfil(props: any) {
                 </View>
               </View>
             )}
-          </SeccionColapsable>
-        )}
-
-        {/* APARIENCIA */}
-        {perfil?.id && (
-          <SeccionColapsable
-            icono="contrast-outline"
-            titulo="Apariencia"
-            subtitulo={
-              modo === 'claro' ? '☀️ Tema claro'
-                : modo === 'oscuro' ? '🌙 Tema oscuro'
-                  : '📱 Según el sistema'
-            }
-            color={colores.morado}
-            expandida={aparienciaExpandida}
-            onToggle={() => toggleSeccion(setAparienciaExpandida, aparienciaExpandida)}
-            tamanos={tamanos}
-            colores={colores}
-            estilos={estilos}
-          >
-            {(['claro', 'oscuro', 'sistema'] as ModoTema[]).map((opcion) => {
-              const activo = modo === opcion;
-              const info = {
-                claro: { icono: 'sunny-outline', label: 'Claro', desc: 'Siempre tema claro' },
-                oscuro: { icono: 'moon-outline', label: 'Oscuro', desc: 'Siempre tema oscuro' },
-                sistema: { icono: 'phone-portrait-outline', label: 'Sistema', desc: 'Sigue el tema del teléfono' },
-              }[opcion];
-              return (
-                <TouchableOpacity
-                  key={opcion}
-                  onPress={() => setModo(opcion)}
-                  activeOpacity={0.7}
-                  style={[
-                    estilos.opcionTema,
-                    {
-                      borderColor: activo ? colores.morado : colores.border,
-                      backgroundColor: activo ? colores.morado + '10' : 'transparent',
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={info.icono as any}
-                    size={tamanos.menuIconSize}
-                    color={activo ? colores.morado : colores.textSecondary}
-                  />
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text
-                      style={[
-                        estilos.opcionTemaLabel,
-                        { color: activo ? colores.morado : colores.text },
-                      ]}
-                      allowFontScaling={false}
-                    >
-                      {info.label}
-                    </Text>
-                    <Text
-                      style={[estilos.opcionTemaDesc, { color: colores.textTertiary }]}
-                      allowFontScaling={false}
-                    >
-                      {info.desc}
-                    </Text>
-                  </View>
-                  {activo && (
-                    <Ionicons name="checkmark-circle" size={22} color={colores.morado} />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
           </SeccionColapsable>
         )}
 
@@ -3612,29 +3697,6 @@ const crearEstilos = (colores: PaletaTema) =>
       color: colores.textTertiary,
       includeFontPadding: false,
       lineHeight: 14,
-    },
-
-    // 🆕 Opciones de tema
-    opcionTema: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 12,
-      paddingHorizontal: 14,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      marginBottom: 8,
-    },
-    opcionTemaLabel: {
-      fontFamily: FUENTES.display,
-      fontSize: 14,
-      fontWeight: '400',
-      includeFontPadding: false,
-    },
-    opcionTemaDesc: {
-      fontFamily: FUENTES.regular,
-      fontSize: 11,
-      marginTop: 2,
-      includeFontPadding: false,
     },
 
     menuItem: {

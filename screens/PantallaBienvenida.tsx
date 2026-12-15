@@ -31,7 +31,7 @@ const TELEFONO_SOPORTE = '5491138305837'; // sin +, sin espacios
 export default function PantallaBienvenida({ navigation }: any) {
     const { width: winWidth, height: winHeight } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const { esOscuro, tema, toggleTema } = useTema();
+    const { esOscuro, tema } = useTema();
     const colorFondo = esOscuro ? '#0D0D0D' : (Colores.fondoClaro || '#F5F2ED');
     const colorSuperficie = tema.colors.surface;
     const colorTexto = tema.colors.text;
@@ -257,31 +257,7 @@ export default function PantallaBienvenida({ navigation }: any) {
                         }
                     ]}
                 >
-                    {/* Selector de tema a la izquierda del logo */}
-                    <View style={estilos.logoConTemaRow}>
-                        <TouchableOpacity
-                            onPress={() => { void toggleTema(); }}
-                            activeOpacity={0.75}
-                            accessibilityRole="button"
-                            accessibilityLabel={esOscuro ? 'Activar modo claro' : 'Activar modo oscuro'}
-                            accessibilityHint="Cambia el tema de toda la aplicación"
-                            style={[
-                                estilos.botonTemaBienvenida,
-                                {
-                                    backgroundColor: tema.colors.surface,
-                                    borderColor: tema.colors.border,
-                                    left: '50%',
-                                    transform: [{ translateX: -(logoSize / 2 + 14 + 42) }],
-                                },
-                            ]}
-                        >
-                            <Ionicons
-                                name={esOscuro ? 'sunny-outline' : 'moon-outline'}
-                                size={22}
-                                color={tema.colors.text}
-                            />
-                        </TouchableOpacity>
-
+                    <View style={estilos.logoRow}>
                         {/* Sello con logo */}
                         <View style={estilos.logoSelloWrap}>
                             <LinearGradient
@@ -817,26 +793,11 @@ const estilos = StyleSheet.create({
         alignItems: 'center',
         width: '100%',
     },
-    logoConTemaRow: {
+    logoRow: {
         width: '100%',
         position: 'relative',
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    botonTemaBienvenida: {
-        position: 'absolute',
-        zIndex: 2,
-        width: 42,
-        height: 42,
-        borderRadius: 21,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        elevation: 3,
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.12,
-        shadowRadius: 4,
     },
     logoSelloWrap: {
         position: 'relative',
