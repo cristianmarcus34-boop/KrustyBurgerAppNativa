@@ -235,7 +235,7 @@ const procesarEvento = async (evento: MarketingPushOutbox) => {
       title: "Tu carrito te espera",
       body: "Todavia podes completar tu pedido en Krusty Burger.",
       sound: "default",
-      channelId: "promocion",
+      channelId: "promociones",
       data: {
         tipo: "carrito_abandonado",
         destino: "Carrito",
