@@ -12,7 +12,7 @@ import { formatearPrecio } from '../lib/formateador';
 const EXPO_PUSH_API = 'https://exp.host/--/api/v2/push/send';
 const NOTIFICACIONES_OCULTAS_KEY = '@notificaciones_ocultas';
 
-const PROJECT_ID_ACTUAL = '3bb3f5cf-a572-4703-8a2a-e727bc44a0e6';
+const PROJECT_ID_ACTUAL = '709ab55b-7649-4a00-8a9c-a9dfd6aa2277';
 
 const EXPO_BATCH_SIZE = 100;
 const MAX_RETRIES = 2;
@@ -284,6 +284,7 @@ export const notificacionService = {
                 {
                     p_expo_push_token: token.data,
                     p_plataforma: plataforma,
+                    p_expo_project_id: projectId,
                 },
             );
 
@@ -376,6 +377,7 @@ export const notificacionService = {
             const { error } = await supabase.rpc('registrar_dispositivo_push', {
                 p_expo_push_token: token,
                 p_plataforma: Platform.OS,
+                p_expo_project_id: getProjectId(),
             });
 
             if (error) {

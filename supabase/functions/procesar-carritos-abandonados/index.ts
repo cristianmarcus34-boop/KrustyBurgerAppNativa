@@ -25,15 +25,25 @@ interface MarketingPushOutbox {
   convertido_en: string | null;
 }
 
+interface DispositivoPush {
+  expo_push_token: string | null;
+  expo_project_id: string | null;
+}
+
+interface ExpoPushTicket {
+  status?: string;
+  message?: string;
+  details?: { error?: string };
+}
+
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const expoProjectId = Deno.env.get("EXPO_PROJECT_ID");
+const serviceRoleKey = Deno.env.get("SERVICE_ROLE_KEY");
 const EXPO_PUSH_API = "https://exp.host/--/api/v2/push/send";
 const MAX_INTENTOS = 5;
 
-if (!supabaseUrl || !serviceRoleKey || !expoProjectId) {
+if (!supabaseUrl || !serviceRoleKey) {
   throw new Error(
-    "Faltan SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY o EXPO_PROJECT_ID.",
+    "Faltan SUPABASE_URL o SERVICE_ROLE_KEY.",
   );
 }
 
@@ -82,7 +92,7 @@ const reprogramarFallido = async (
   evento: MarketingPushOutbox,
   ultimoError: string,
 ) => {
-  const intentos = evento.intentos + 1;
+  const intentos = evento.intentos;
 
   if (intentos >= MAX_INTENTOS) {
     await actualizarOutbox(evento, {
@@ -208,109 +218,163 @@ const procesarEvento = async (evento: MarketingPushOutbox) => {
     const { data: dispositivos, error: errorDispositivos } =
       await supabaseAdmin
         .from("dispositivos_push")
-        .select("expo_push_token")
+        .select("expo_push_token, expo_project_id")
         .eq("usuario_actual_id", evento.usuario_id)
         .eq("activo", true)
         .not("expo_push_token", "is", null);
 
     if (errorDispositivos) throw errorDispositivos;
 
-    const tokens = (dispositivos || [])
-      .map((dispositivo) => dispositivo.expo_push_token as string)
-      .filter((token) =>
-        token.startsWith("ExponentPushToken[") ||
-        token.startsWith("ExpoPushToken[")
-      );
+    const gruposPorProyecto = new Map<string, string[]>();
+    let tokensSinProyecto = 0;
 
-    if (!tokens.length) {
+    for (const dispositivo of (dispositivos || []) as DispositivoPush[]) {
+      const token = dispositivo.expo_push_token;
+      if (
+        !token ||
+        (!token.startsWith("ExponentPushToken[") &&
+          !token.startsWith("ExpoPushToken["))
+      ) {
+        continue;
+      }
+
+      if (!dispositivo.expo_project_id) {
+        tokensSinProyecto += 1;
+        continue;
+      }
+
+      const tokensProyecto =
+        gruposPorProyecto.get(dispositivo.expo_project_id) || [];
+      tokensProyecto.push(token);
+      gruposPorProyecto.set(dispositivo.expo_project_id, tokensProyecto);
+    }
+
+    if (tokensSinProyecto > 0) {
+      console.warn(
+        `Se omitieron ${tokensSinProyecto} token(s) sin proyecto Expo asociado.`,
+      );
+    }
+
+    if (gruposPorProyecto.size === 0) {
       await actualizarOutbox(evento, {
         estado: "cancelado",
-        ultimo_error: "sin dispositivo activo",
+        ultimo_error: "sin dispositivo activo con proyecto Expo asociado",
       });
       return;
     }
 
-    const mensajes = tokens.map((token) => ({
-      to: token,
-      title: "Tu carrito te espera",
-      body: "Todavia podes completar tu pedido en Krusty Burger.",
-      sound: "default",
-      channelId: "promociones",
-      data: {
-        tipo: "carrito_abandonado",
-        destino: "Carrito",
-        campania_id: "carrito_abandonado",
-        carrito_id: evento.carrito_id,
-        revision: evento.revision_carrito,
-      },
-    }));
-
-    const respuesta = await fetch(EXPO_PUSH_API, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Accept-Encoding": "gzip, deflate",
-        "Content-Type": "application/json",
-        "X-Expo-Project-Id": expoProjectId,
-      },
-      body: JSON.stringify(mensajes),
-      signal: AbortSignal.timeout(15_000),
-    });
-
-    const texto = await respuesta.text();
-    let resultado: {
-      data?: Array<{ status?: string; details?: { error?: string } }>;
-      errors?: Array<{ message?: string }>;
-    };
-
-    try {
-      resultado = JSON.parse(texto);
-    } catch {
-      throw new Error(
-        `Expo devolvio una respuesta invalida (HTTP ${respuesta.status}).`,
-      );
-    }
-
-    if (!respuesta.ok || resultado.errors?.length) {
-      throw new Error(
-        resultado.errors?.[0]?.message ||
-          `Expo devolvio HTTP ${respuesta.status}.`,
-      );
-    }
-
-    const resultados = resultado.data || [];
     const tokensInvalidos: string[] = [];
     let algunoEnviado = false;
+    const erroresEnvio: string[] = [];
 
-    resultados.forEach((ticket, indice) => {
-      if (ticket.status === "ok") {
-        algunoEnviado = true;
-      } else if (
-        ticket.details?.error === "DeviceNotRegistered" ||
-        ticket.details?.error === "InvalidCredentials"
-      ) {
-        if (tokens[indice]) tokensInvalidos.push(tokens[indice]);
+    for (const [projectId, tokens] of gruposPorProyecto) {
+      for (let inicio = 0; inicio < tokens.length; inicio += 100) {
+        const loteTokens = tokens.slice(inicio, inicio + 100);
+        const mensajes = loteTokens.map((token) => ({
+          to: token,
+          title: "Tu carrito te espera",
+          body: "Todavia podes completar tu pedido en Krusty Burger.",
+          sound: "default",
+          channelId: "promociones",
+          data: {
+            tipo: "carrito_abandonado",
+            destino: "Carrito",
+            campania_id: "carrito_abandonado",
+            carrito_id: evento.carrito_id,
+            revision: evento.revision_carrito,
+          },
+        }));
+
+        try {
+          const respuesta = await fetch(EXPO_PUSH_API, {
+            method: "POST",
+            headers: {
+              Accept: "application/json",
+              "Accept-Encoding": "gzip, deflate",
+              "Content-Type": "application/json",
+              "X-Expo-Project-Id": projectId,
+            },
+            body: JSON.stringify(mensajes),
+            signal: AbortSignal.timeout(15_000),
+          });
+
+          const texto = await respuesta.text();
+          let resultado: {
+            data?: ExpoPushTicket[];
+            errors?: Array<{ message?: string }>;
+          };
+
+          try {
+            resultado = JSON.parse(texto);
+          } catch {
+            throw new Error(
+              `Expo devolvio una respuesta invalida (HTTP ${respuesta.status}).`,
+            );
+          }
+
+          if (!respuesta.ok || resultado.errors?.length) {
+            throw new Error(
+              resultado.errors?.[0]?.message ||
+                `Expo devolvio HTTP ${respuesta.status}.`,
+            );
+          }
+
+          const resultados = resultado.data || [];
+          if (resultados.length !== loteTokens.length) {
+            throw new Error(
+              "Expo devolvio una cantidad inesperada de tickets.",
+            );
+          }
+
+          resultados.forEach((ticket, indice) => {
+            if (ticket.status === "ok") {
+              algunoEnviado = true;
+            } else if (
+              ticket.details?.error === "DeviceNotRegistered" ||
+              ticket.details?.error === "InvalidCredentials"
+            ) {
+              tokensInvalidos.push(loteTokens[indice]);
+            } else {
+              erroresEnvio.push(
+                ticket.message || ticket.details?.error ||
+                  "Expo no acepto el dispositivo.",
+              );
+            }
+          });
+        } catch (error) {
+          const mensaje = error instanceof Error ? error.message : String(error);
+          erroresEnvio.push(`Proyecto ${projectId}: ${mensaje}`);
+        }
       }
-    });
+    }
 
     if (tokensInvalidos.length) {
-      await supabaseAdmin
+      const { error } = await supabaseAdmin
         .from("dispositivos_push")
         .update({ activo: false })
         .eq("usuario_actual_id", evento.usuario_id)
         .in("expo_push_token", tokensInvalidos);
+
+      if (error) {
+        console.error(
+          `No se pudieron desactivar tokens inválidos del carrito ${evento.id}:`,
+          error,
+        );
+      }
     }
 
     if (algunoEnviado) {
       await actualizarOutbox(evento, {
         estado: "enviado",
         enviado_en: new Date().toISOString(),
-        ultimo_error: null,
+        ultimo_error: erroresEnvio.length
+          ? limitarError(erroresEnvio.join("; "))
+          : null,
       });
     } else {
       await reprogramarFallido(
         evento,
-        "Expo no acepto ningun dispositivo",
+        erroresEnvio.join("; ") || "Expo no acepto ningun dispositivo",
       );
     }
   } catch (error) {
