@@ -35,6 +35,7 @@ import Animated2, {
 import { TouchableRipple } from 'react-native-paper';
 
 import { tiendaCarrito } from '../../stores/tiendaCarrito';
+import { tiendaConfiguracionBurger } from '../../stores/tiendaConfiguracionBurger';
 import { tiendaPedidos } from '../../stores/tiendaPedidos';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { useColores, type PaletaTema } from '../../lib/theme';
@@ -60,6 +61,12 @@ import { solicitarPermisosCompletosApp } from '../../utils/permisosHelper';
 import ModalDatoFaltante from '../../components/ModalDatoFaltante';
 import ModalPermisosCheckout from '../../components/ModalPermisosCheckout';
 import MapaSelector from '../../components/Mapa';
+import {
+    obtenerClaveElementoCarrito,
+    obtenerDescripcionTamanoBurger,
+    obtenerPrecioElementoCarrito,
+    obtenerTamanoBurger,
+} from '../../lib/burgers';
 
 const obtenerMinimoCompraParaPuntos = (puntos: number): number => {
     if (puntos <= 500) return 8500;
@@ -549,6 +556,8 @@ export default function PantallaCheckout(props: any) {
     );
 
     const { elementos, vaciarCarrito, calcularTotal } = tiendaCarrito();
+    const recargoSuper = tiendaConfiguracionBurger((state) => state.recargoSuper);
+    const cargarConfiguracionBurger = tiendaConfiguracionBurger((state) => state.cargarConfiguracion);
     const { crearPedido } = tiendaPedidos();
     const {
         perfil,
@@ -565,6 +574,10 @@ export default function PantallaCheckout(props: any) {
         useBeneficios(perfil?.puntos_acumulados || 0, perfil?.id);
 
     const toast = useToast();
+
+    useEffect(() => {
+        void cargarConfiguracionBurger();
+    }, [cargarConfiguracionBurger]);
 
     const cuponAplicado = props.route?.params?.cuponAplicado || null;
     const cuponPuntosRecibido = props.route?.params?.cuponPuntosAplicado || null;
@@ -801,6 +814,7 @@ export default function PantallaCheckout(props: any) {
         cuponPuntosAplicado,
         calcularDescuento,
         tieneEnvioGratis,
+        recargoSuper,
     ]);
 
     const cargarUbicacionDesdeStore = async () => {
@@ -1265,6 +1279,16 @@ export default function PantallaCheckout(props: any) {
             return;
         }
 
+        let recargoSuperActual = recargoSuper;
+        if (elementos.some((elemento) => obtenerTamanoBurger(elemento) === 'super')) {
+            const configuracion = await cargarConfiguracionBurger();
+            if (!configuracion.success) {
+                toast.error('No se pudo verificar el precio de Súper. Reintentá antes de confirmar.');
+                return;
+            }
+            recargoSuperActual = tiendaConfiguracionBurger.getState().recargoSuper;
+        }
+
         const totalActual = calcularTotal();
         const descuentoNivel = beneficios ? calcularDescuento(totalActual) : 0;
         const envioGratisNivel = beneficios ? tieneEnvioGratis(totalActual) : false;
@@ -1295,15 +1319,29 @@ export default function PantallaCheckout(props: any) {
         setCargando(true);
         await guardarDireccionEnPerfil();
 
-        const items = elementos.map((e) => ({
-            producto_id: e.producto.id,
-            nombre: e.producto.nombre,
-            cantidad: e.cantidad,
-            precio_unitario: Number(e.producto.precio),
-            total: Number(e.producto.precio) * e.cantidad,
-            descripcion: e.producto.descripcion || '',
-            imagen: e.producto.imagen || '',
-        }));
+        const items = elementos.map((e) => {
+            const tamano = obtenerTamanoBurger(e);
+            const descripcionTamano = tamano ? obtenerDescripcionTamanoBurger(tamano) : '';
+            const precioUnitarioActual = obtenerPrecioElementoCarrito(e, recargoSuperActual);
+            return {
+                producto_id: e.producto.id,
+                nombre: descripcionTamano
+                    ? `${e.producto.nombre} (${descripcionTamano})`
+                    : e.producto.nombre,
+                cantidad: e.cantidad,
+                precio_unitario: precioUnitarioActual,
+                total: precioUnitarioActual * e.cantidad,
+                descripcion: [e.producto.descripcion || '', descripcionTamano].filter(Boolean).join(' · '),
+                imagen: e.producto.imagen || '',
+                ...(tamano
+                    ? {
+                        tamano,
+                        peso_gramos: tamano === 'super' ? 125 : 85,
+                        pan: tamano === 'super' ? 'Pan artesano' : 'Pan de sésamo',
+                    }
+                    : {}),
+            };
+        });
 
         const datosPedido: any = {
             id_de_usuario: perfil?.id,
@@ -3081,9 +3119,11 @@ export default function PantallaCheckout(props: any) {
                                 C={C}
                             />
                         </View>
-                        {elementos.map((e, i) => (
+                        {elementos.map((e, i) => {
+                            const tamano = obtenerTamanoBurger(e);
+                            return (
                             <View
-                                key={i}
+                                key={obtenerClaveElementoCarrito(e)}
                                 style={[
                                     estilos.productRow,
                                     {
@@ -3120,6 +3160,7 @@ export default function PantallaCheckout(props: any) {
                                     numberOfLines={1}
                                 >
                                     {e.producto.nombre}
+                                    {tamano ? ` · ${obtenerDescripcionTamanoBurger(tamano)}` : ''}
                                 </Text>
                                 <Text
                                     style={{
@@ -3131,10 +3172,13 @@ export default function PantallaCheckout(props: any) {
                                     }}
                                     allowFontScaling={false}
                                 >
-                                    {formatearPrecio(precioUnitario(e.producto.precio) * e.cantidad)}
+                                    {formatearPrecio(
+                                        obtenerPrecioElementoCarrito(e, recargoSuper) * e.cantidad,
+                                    )}
                                 </Text>
                             </View>
-                        ))}
+                            );
+                        })}
                     </View>
                 </Animated.View>
 

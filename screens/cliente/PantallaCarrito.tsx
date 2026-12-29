@@ -48,6 +48,13 @@ import { formatearPrecio } from '../../lib/formateador';
 import { cuponService } from '../../lib/cupones/cuponService';
 import { useBeneficios } from '../../hooks/useBeneficios';
 import { calcularResumenPedido } from '../../services/servicioPreciosPedido';
+import {
+  obtenerClaveElementoCarrito,
+  obtenerDescripcionTamanoBurger,
+  obtenerPrecioElementoCarrito,
+  obtenerTamanoBurger,
+} from '../../lib/burgers';
+import { tiendaConfiguracionBurger } from '../../stores/tiendaConfiguracionBurger';
 
 // ============================================================
 // 📌 CONSTANTES
@@ -341,20 +348,24 @@ const calcularTamanosCarrito = (
 interface ItemCarritoProps {
   item: any;
   tamanos: TamanosCarrito;
-  onAumentar: (id: number) => void;
-  onDisminuir: (id: number) => void;
-  onEliminar: (id: number) => void;
+  onAumentar: (id: string) => void;
+  onDisminuir: (id: string) => void;
+  onEliminar: (id: string) => void;
   onPressItem: (item: any) => void;
+  recargoSuper: number;
   colores: PaletaTema;
   estilos: any;
 }
 
 const ItemCarrito: React.FC<ItemCarritoProps> = ({
-  item, tamanos, onAumentar, onDisminuir, onEliminar, onPressItem, colores, estilos,
+  item, tamanos, onAumentar, onDisminuir, onEliminar, onPressItem, colores, estilos, recargoSuper,
 }) => {
   const translateX = useSharedValue(0);
   const startX = useSharedValue(0);
   const itemScale = useSharedValue(1);
+  const claveElemento = obtenerClaveElementoCarrito(item);
+  const tamanoBurger = obtenerTamanoBurger(item);
+  const precioUnitario = obtenerPrecioElementoCarrito(item, recargoSuper);
 
   const triggerHaptic = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
@@ -374,7 +385,7 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
       if (e.translationX < SWIPE_THRESHOLD || e.velocityX < -700) {
         translateX.value = withTiming(-500, { duration: 220 });
         runOnJS(triggerHaptic)();
-        runOnJS(onEliminar)(item.producto.id);
+        runOnJS(onEliminar)(claveElemento);
       } else {
         translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
       }
@@ -408,7 +419,6 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
     lineHeightRatio: 1.2,
     letterSpacing: -0.2,
   });
-
   return (
     <View style={estilos.swipeContainer}>
       <Animated2.View style={[estilos.trashBackground, trashStyle]}>
@@ -489,6 +499,15 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                 >
                   {item.producto.nombre}
                 </Text>
+                {tamanoBurger && (
+                  <Text
+                    style={{ color: colores.textSecondary, fontSize: tamanos.itemPriceSize - 3, marginTop: 2 }}
+                    numberOfLines={1}
+                    allowFontScaling={false}
+                  >
+                    {obtenerDescripcionTamanoBurger(tamanoBurger)}
+                  </Text>
+                )}
                 <Text
                   style={[
                     estilos.itemPrecioUnitario,
@@ -496,11 +515,7 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                   ]}
                   allowFontScaling={false}
                 >
-                  {formatearPrecio(
-                    typeof item.producto.precio === 'number'
-                      ? item.producto.precio
-                      : Number(item.producto.precio)
-                  )}{' '}
+                  {formatearPrecio(precioUnitario)}{' '}
                   c/u
                 </Text>
                 <Text
@@ -512,9 +527,7 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                   allowFontScaling={false}
                 >
                   {formatearPrecio(
-                    (typeof item.producto.precio === 'number'
-                      ? item.producto.precio
-                      : Number(item.producto.precio)) * item.cantidad
+                    precioUnitario * item.cantidad
                   )}
                 </Text>
               </View>
@@ -523,7 +536,7 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                 <TouchableOpacity
                   onPress={() => {
                     Haptics.selectionAsync().catch(() => { });
-                    onDisminuir(item.producto.id);
+                    onDisminuir(claveElemento);
                   }}
                   style={[
                     estilos.botonControl,
@@ -553,7 +566,7 @@ const ItemCarrito: React.FC<ItemCarritoProps> = ({
                 <TouchableOpacity
                   onPress={() => {
                     Haptics.selectionAsync().catch(() => { });
-                    onAumentar(item.producto.id);
+                    onAumentar(claveElemento);
                   }}
                   style={[
                     estilos.botonControl,
@@ -599,6 +612,8 @@ export default function PantallaCarrito(props: any) {
   );
 
   const { elementos, aumentarCantidad, disminuirCantidad, quitarProducto, vaciarCarrito, calcularTotal } = tiendaCarrito();
+  const recargoSuper = tiendaConfiguracionBurger((state) => state.recargoSuper);
+  const cargarConfiguracionBurger = tiendaConfiguracionBurger((state) => state.cargarConfiguracion);
   const {
     perfil,
     sesion,
@@ -653,6 +668,10 @@ export default function PantallaCarrito(props: any) {
       false,
     );
   }, []);
+
+  useEffect(() => {
+    void cargarConfiguracionBurger();
+  }, [cargarConfiguracionBurger]);
 
   const total = calcularTotal();
   const totalProductos = elementos.reduce((sum, item) => sum + item.cantidad, 0);
@@ -1078,13 +1097,16 @@ export default function PantallaCarrito(props: any) {
   // ============================================================
   // MANEJADORES DE ITEM
   // ============================================================
-  const handleEliminarItem = useCallback((id: number) => {
-    quitarProducto(id);
+  const handleEliminarItem = useCallback((claveElemento: string) => {
+    quitarProducto(claveElemento);
   }, [quitarProducto]);
 
   const handlePressItem = useCallback((item: any) => {
     if (item?.producto) {
-      props.navigation.navigate('DetalleProducto', { producto: item.producto });
+      props.navigation.navigate('DetalleProducto', {
+        producto: item.producto,
+        tamanoBurger: obtenerTamanoBurger(item) || undefined,
+      });
     }
   }, [props.navigation]);
 
@@ -1099,9 +1121,10 @@ export default function PantallaCarrito(props: any) {
         onPressItem={handlePressItem}
         colores={colores}
         estilos={estilos}
+        recargoSuper={recargoSuper}
       />
     ),
-    [tamanos, aumentarCantidad, disminuirCantidad, handleEliminarItem, handlePressItem, colores, estilos],
+    [tamanos, aumentarCantidad, disminuirCantidad, handleEliminarItem, handlePressItem, colores, estilos, recargoSuper],
   );
 
   // ============================================================
@@ -1377,7 +1400,7 @@ export default function PantallaCarrito(props: any) {
 
       <FlatList
         data={elementos}
-        keyExtractor={(item) => item.producto.id?.toString() || Math.random().toString()}
+        keyExtractor={obtenerClaveElementoCarrito}
         contentContainerStyle={[
           estilos.list,
           {
@@ -1863,11 +1886,18 @@ export default function PantallaCarrito(props: any) {
                   shadowColor: colores.accent,
                 },
               ]}
-              onPress={() => {
+              onPress={async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
                 if (!perfil || !perfil.id) {
                   setMostrarModalLogin(true);
                   return;
+                }
+                if (elementos.some((elemento) => obtenerTamanoBurger(elemento) === 'super')) {
+                  const configuracion = await cargarConfiguracionBurger();
+                  if (!configuracion.success) {
+                    toast.error('No se pudo verificar el precio de Súper. Reintentá antes de continuar.');
+                    return;
+                  }
                 }
                 props.navigation.navigate('Checkout', {
                   cuponPuntosAplicado,

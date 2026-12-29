@@ -28,6 +28,8 @@ import { formatearPrecio } from '../../lib/formateador';
 import { tiendaCarrito } from '../../stores/tiendaCarrito';
 import { tiendaFavoritos } from '../../stores/tiendaFavoritos';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
+import { esHamburguesa, type TamanoBurger } from '../../lib/burgers';
+import { tiendaConfiguracionBurger } from '../../stores/tiendaConfiguracionBurger';
 
 // ============================================================
 // 📋 ETIQUETAS DE CATEGORÍAS (sin emojis → íconos)
@@ -53,10 +55,21 @@ export default function PantallaDetalleProducto(props: any) {
   const { agregarProducto, cantidadTotal } = tiendaCarrito();
   const { idsFavoritos, agregarFavoritoManual, eliminarFavoritoManual } = tiendaFavoritos();
   const { perfil } = tiendaAutenticacion();
+  const {
+    recargoSuper,
+    cargando: cargandoRecargo,
+    cargado: recargoCargado,
+    error: errorRecargo,
+    cargarConfiguracion,
+  } = tiendaConfiguracionBurger();
 
   const producto: Producto = props.route?.params?.producto;
+  const esBurger = producto ? esHamburguesa(producto) : false;
 
   const [cantidad, setCantidad] = useState(1);
+  const [tamanoBurger, setTamanoBurger] = useState<TamanoBurger>(
+    props.route?.params?.tamanoBurger === 'super' ? 'super' : 'regular',
+  );
   const [imagenCargando, setImagenCargando] = useState(true);
   const [imagenError, setImagenError] = useState(false);
   const [cantidadAnim] = useState(new Animated.Value(1));
@@ -67,8 +80,13 @@ export default function PantallaDetalleProducto(props: any) {
   const badgeScale = useRef(new Animated.Value(0)).current;
 
   const precio = useMemo(
-    () => (typeof producto?.precio === 'number' ? producto.precio : Number(producto?.precio || 0)),
-    [producto]
+    () => {
+      const precioBase = typeof producto?.precio === 'number'
+        ? producto.precio
+        : Number(producto?.precio || 0);
+      return precioBase + (esBurger && tamanoBurger === 'super' ? recargoSuper : 0);
+    },
+    [producto, esBurger, tamanoBurger, recargoSuper]
   );
 
   const precioTotal = useMemo(() => precio * cantidad, [precio, cantidad]);
@@ -89,6 +107,14 @@ export default function PantallaDetalleProducto(props: any) {
   }, [idsFavoritos, producto?.id]);
 
   const disponible = producto?.disponible !== false;
+
+  useEffect(() => {
+    if (esBurger) void cargarConfiguracion();
+  }, [esBurger, cargarConfiguracion]);
+
+  useEffect(() => {
+    setTamanoBurger(props.route?.params?.tamanoBurger === 'super' ? 'super' : 'regular');
+  }, [producto?.id, props.route?.params?.tamanoBurger]);
 
   const tiempoPreparacion = useMemo(() => {
     const tiempos: Record<string, string> = {
@@ -170,19 +196,23 @@ export default function PantallaDetalleProducto(props: any) {
 
   const handleAgregarAlCarrito = useCallback(() => {
     if (!disponible) return;
+    if (esBurger && tamanoBurger === 'super' && !recargoCargado) {
+      Alert.alert('Precio no disponible', 'No pudimos verificar el recargo de Súper. Reintentá cargarlo.');
+      return;
+    }
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
-    agregarProducto(producto, cantidad);
+    agregarProducto(producto, cantidad, esBurger ? tamanoBurger : undefined);
 
     Alert.alert(
       '¡Agregado!',
-      `${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'} de ${producto.nombre} al carrito`,
+      `${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'} de ${producto.nombre}${esBurger ? ` (${tamanoBurger === 'super' ? 'Súper' : 'Regular'})` : ''} al carrito`,
       [
         { text: 'Seguir viendo', style: 'cancel' },
         { text: 'Ver carrito', onPress: () => props.navigation.navigate('Carrito') },
       ]
     );
-  }, [cantidad, producto, disponible, agregarProducto, props.navigation]);
+  }, [cantidad, producto, disponible, agregarProducto, props.navigation, esBurger, tamanoBurger, recargoCargado]);
 
   const handleToggleFavorito = useCallback(async () => {
     if (!producto?.id) return;
@@ -497,6 +527,63 @@ export default function PantallaDetalleProducto(props: any) {
             </Text>
             <Text style={[styles.precioUnidad, { fontSize: cuerpoSize - 3 }]}> / unidad</Text>
           </View>
+
+          {esBurger && (
+            <View style={{ marginTop: sectionSpacing, gap: 10 }}>
+              <Text style={[styles.seccionTitulo, { fontSize: seccionTituloSize, color: DISENO.colors.text }]}>
+                Elegí el tamaño
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {(['regular', 'super'] as const).map((tamano) => {
+                  const seleccionado = tamanoBurger === tamano;
+                  const puedeElegir = tamano === 'regular' || (recargoCargado && !cargandoRecargo);
+                  const precioTamano = Number(producto.precio) + (tamano === 'super' ? recargoSuper : 0);
+                  return (
+                    <TouchableOpacity
+                      key={tamano}
+                      onPress={() => {
+                        if (!puedeElegir) return;
+                        Haptics.selectionAsync().catch(() => { });
+                        setTamanoBurger(tamano);
+                      }}
+                      disabled={!puedeElegir}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: seleccionado, disabled: !puedeElegir }}
+                      style={{
+                        flex: 1,
+                        padding: 12,
+                        borderRadius: 12,
+                        borderWidth: 1.5,
+                        borderColor: seleccionado ? DISENO.colors.accent : DISENO.colors.border,
+                        backgroundColor: seleccionado ? DISENO.colors.accent + '12' : DISENO.colors.surface,
+                        opacity: puedeElegir ? 1 : 0.55,
+                      }}
+                    >
+                      <Text style={{ color: DISENO.colors.text, fontWeight: '700', fontSize: cuerpoSize }}>
+                        {tamano === 'super' ? 'Súper' : 'Regular'}
+                      </Text>
+                      <Text style={{ color: DISENO.colors.textSecondary, fontSize: cuerpoSize - 2, marginTop: 4 }}>
+                        {tamano === 'super' ? '125 g · pan artesano' : '85 g · pan de sésamo'}
+                      </Text>
+                      <Text style={{ color: DISENO.colors.accent, fontWeight: '700', fontSize: cuerpoSize, marginTop: 6 }}>
+                        {formatearPrecio(precioTamano)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {errorRecargo && (
+                <View>
+                  <Text style={{ color: DISENO.colors.accent, fontSize: cuerpoSize - 1 }}>
+                    No se pudo cargar el precio de Súper. Podés reintentar.
+                  </Text>
+                  <TouchableOpacity onPress={() => void cargarConfiguracion()} accessibilityRole="button">
+                    <Text style={{ color: DISENO.colors.accent, fontWeight: '700', marginTop: 4 }}>Reintentar</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
 
           {/* SECCIÓN "INCLUYE" — una sola señal visual */}
           {producto.incluye_papas && (

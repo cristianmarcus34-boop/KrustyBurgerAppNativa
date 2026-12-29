@@ -36,6 +36,7 @@ import Animated2, {
 import * as Haptics from 'expo-haptics';
 import { BlurView } from '@react-native-community/blur';
 import { TouchableRipple } from 'react-native-paper';
+import { esHamburguesa } from '../../lib/burgers';
 import { supabase } from '../../lib/supabase';
 import { tiendaAutenticacion } from '../../stores/tiendaAutenticacion';
 import { tiendaCarrito } from '../../stores/tiendaCarrito';
@@ -423,11 +424,25 @@ const ProductCard = memo(function ProductCard({
               ]}
               disabled={!disponible}
               accessibilityRole="button"
-              accessibilityLabel={disponible ? `Agregar ${item.nombre} al carrito` : `${item.nombre}, sin stock`}
+              accessibilityLabel={
+                !disponible
+                  ? `${item.nombre}, sin stock`
+                  : esHamburguesa(item)
+                    ? `Elegir tamaño de ${item.nombre}`
+                    : `Agregar ${item.nombre} al carrito`
+              }
               activeOpacity={0.85}
             >
               <Ionicons
-                name={!disponible ? 'close' : estaAgregado ? 'checkmark' : 'add'}
+                name={
+                  !disponible
+                    ? 'close'
+                    : esHamburguesa(item)
+                      ? 'options-outline'
+                      : estaAgregado
+                        ? 'checkmark'
+                        : 'add'
+                }
                 size={tamanos.addIconSize}
                 color={!disponible ? colores.textTertiary : colores.surface}
               />
@@ -697,6 +712,10 @@ export default function PantallaMenu(props: any) {
   const handleAgregarProducto = useCallback(
     (item: Producto) => {
       if (item.disponible === false) return;
+      if (esHamburguesa(item)) {
+        props.navigation.navigate('DetalleProducto', { producto: item });
+        return;
+      }
       const id = item.id;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
       setAgregados((prev) => ({ ...prev, [id]: true }));
@@ -709,7 +728,7 @@ export default function PantallaMenu(props: any) {
         });
       }, 800);
     },
-    [agregarProducto],
+    [agregarProducto, props.navigation],
   );
 
   const handleToggleFavorito = useCallback(

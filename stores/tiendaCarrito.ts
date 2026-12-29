@@ -1,10 +1,17 @@
 ﻿// stores/tiendaCarrito.ts - CON AGREGAR POR CANTIDAD Y RANKING DIFERIDO
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Producto, ElementoCarrito } from '../lib/tipos';
+import type { Producto, ElementoCarrito } from '../lib/tipos';
 import { tiendaFavoritos } from './tiendaFavoritos';
 import { tiendaAutenticacion } from './tiendaAutenticacion';
 import { supabase } from '../lib/supabase';
+import {
+  esHamburguesa,
+  obtenerClaveElementoCarrito,
+  obtenerPrecioElementoCarrito,
+  type TamanoBurger,
+} from '../lib/burgers';
+import { tiendaConfiguracionBurger } from './tiendaConfiguracionBurger';
 
 // ============================================================
 // ⏱️ TIMERS DE RANKING POR PRODUCTO
@@ -60,10 +67,10 @@ interface EstadoCarrito {
   cargando: boolean;
 
   cargarCarrito: () => Promise<void>;
-  agregarProducto: (producto: Producto, cantidad?: number) => Promise<void>;
-  quitarProducto: (idProducto: number | string) => Promise<void>;
-  aumentarCantidad: (idProducto: number | string) => Promise<void>;
-  disminuirCantidad: (idProducto: number | string) => Promise<void>;
+  agregarProducto: (producto: Producto, cantidad?: number, tamanoBurger?: TamanoBurger) => Promise<void>;
+  quitarProducto: (claveElemento: string) => Promise<void>;
+  aumentarCantidad: (claveElemento: string) => Promise<void>;
+  disminuirCantidad: (claveElemento: string) => Promise<void>;
   vaciarCarrito: () => Promise<void>;
   calcularTotal: () => number;
   cantidadTotal: () => number;
@@ -95,13 +102,25 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
   // ============================================================
   // ➕ AGREGAR PRODUCTO (con cantidad)
   // ============================================================
-  agregarProducto: async (producto, cantidad = 1) => {
+  agregarProducto: async (producto, cantidad = 1, tamanoBurger) => {
     const idProducto = getProductoId(producto);
     if (!idProducto || cantidad <= 0) return;
 
+    const tamanoSeleccionado = esHamburguesa(producto)
+      ? tamanoBurger || 'regular'
+      : undefined;
+    const nuevoElemento: ElementoCarrito = {
+      producto,
+      cantidad,
+      ...(tamanoSeleccionado ? { tamanoBurger: tamanoSeleccionado } : {}),
+    };
+    const claveNuevoElemento = obtenerClaveElementoCarrito(nuevoElemento);
+
     // 1. Actualizar estado INMEDIATAMENTE
     const nuevosElementos = [...get().elementos];
-    const indice = nuevosElementos.findIndex((e) => getProductoId(e.producto) === idProducto);
+    const indice = nuevosElementos.findIndex(
+      (elemento) => obtenerClaveElementoCarrito(elemento) === claveNuevoElemento,
+    );
 
     if (indice !== -1) {
       nuevosElementos[indice] = {
@@ -109,7 +128,7 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
         cantidad: nuevosElementos[indice].cantidad + cantidad,
       };
     } else {
-      nuevosElementos.push({ producto, cantidad });
+      nuevosElementos.push(nuevoElemento);
     }
 
     set({ elementos: nuevosElementos });
@@ -162,19 +181,23 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
   // ============================================================
   // ➖ QUITAR PRODUCTO
   // ============================================================
-  quitarProducto: async (idProducto) => {
+  quitarProducto: async (claveElemento) => {
     try {
-      const id = String(idProducto);
-
-      // ✅ Cancelar timer de ranking si existe
-      if (timersRanking[id]) {
-        clearTimeout(timersRanking[id]);
-        delete timersRanking[id];
-      }
+      const elemento = get().elementos.find(
+        (actual) => obtenerClaveElementoCarrito(actual) === claveElemento,
+      );
+      const idProducto = elemento ? getProductoId(elemento.producto) : null;
 
       const elementos = get().elementos.filter(
-        (e) => getProductoId(e.producto) !== id
+        (actual) => obtenerClaveElementoCarrito(actual) !== claveElemento
       );
+      const quedanVariantesProducto = idProducto && elementos.some(
+        (actual) => getProductoId(actual.producto) === idProducto,
+      );
+      if (idProducto && !quedanVariantesProducto && timersRanking[idProducto]) {
+        clearTimeout(timersRanking[idProducto]);
+        delete timersRanking[idProducto];
+      }
 
       set({ elementos });
       sincronizarCarritoRemoto(elementos);
@@ -192,11 +215,10 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
   // ============================================================
   // ⬆️ AUMENTAR
   // ============================================================
-  aumentarCantidad: async (idProducto) => {
+  aumentarCantidad: async (claveElemento) => {
     try {
-      const id = String(idProducto);
       const elementos = get().elementos.map((e) => {
-        if (getProductoId(e.producto) === id) {
+        if (obtenerClaveElementoCarrito(e) === claveElemento) {
           return { ...e, cantidad: e.cantidad + 1 };
         }
         return e;
@@ -217,12 +239,11 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
   // ============================================================
   // ⬇️ DISMINUIR
   // ============================================================
-  disminuirCantidad: async (idProducto) => {
+  disminuirCantidad: async (claveElemento) => {
     try {
-      const id = String(idProducto);
       const elementos = get().elementos
         .map((e) => {
-          if (getProductoId(e.producto) === id) {
+          if (obtenerClaveElementoCarrito(e) === claveElemento) {
             return { ...e, cantidad: Math.max(0, e.cantidad - 1) };
           }
           return e;
@@ -231,11 +252,15 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
 
       // ✅ Si el producto llegó a 0 y fue eliminado, cancelar timer
       const sigueExistiendo = elementos.some(
-        (e) => getProductoId(e.producto) === id
+        (e) => obtenerClaveElementoCarrito(e) === claveElemento
       );
-      if (!sigueExistiendo && timersRanking[id]) {
-        clearTimeout(timersRanking[id]);
-        delete timersRanking[id];
+      const idProducto = claveElemento.split(':')[0];
+      const quedanVariantesProducto = elementos.some(
+        (elemento) => getProductoId(elemento.producto) === idProducto,
+      );
+      if (!sigueExistiendo && !quedanVariantesProducto && timersRanking[idProducto]) {
+        clearTimeout(timersRanking[idProducto]);
+        delete timersRanking[idProducto];
       }
 
       set({ elementos });
@@ -277,11 +302,9 @@ export const tiendaCarrito = create<EstadoCarrito>((set, get) => ({
   // 💰 CÁLCULOS
   // ============================================================
   calcularTotal: () => {
+    const recargoSuper = tiendaConfiguracionBurger.getState().recargoSuper;
     return get().elementos.reduce((suma, e) => {
-      const precio =
-        typeof e.producto.precio === 'number'
-          ? e.producto.precio
-          : Number(e.producto.precio);
+      const precio = obtenerPrecioElementoCarrito(e, recargoSuper);
       return suma + precio * e.cantidad;
     }, 0);
   },

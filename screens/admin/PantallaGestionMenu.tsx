@@ -27,6 +27,11 @@ import { supabase } from '../../lib/supabase';
 import { Producto } from '../../lib/tipos';
 import { Colores } from '../../lib/colores';
 import { formatearPrecio } from '../../lib/formateador';
+import { esHamburguesa } from '../../lib/burgers';
+import {
+  RECARGO_SUPER_INICIAL,
+  tiendaConfiguracionBurger,
+} from '../../stores/tiendaConfiguracionBurger';
 
 // 🔧 TIPO DE INSTANCIA PARA REFS (RN 0.88 + React 19)
 type ScrollViewInstance = React.ElementRef<typeof ScrollView>;
@@ -140,6 +145,15 @@ export default function PantallaGestionMenu(props: any) {
   const [categoria, setCategoria] = useState('burgers');
   const [imagen, setImagen] = useState('');
   const [incluyePapas, setIncluyePapas] = useState(false);
+  const {
+    recargoSuper,
+    cargando: cargandoRecargo,
+    cargado: recargoCargado,
+    error: errorRecargo,
+    cargarConfiguracion,
+    actualizarRecargoSuper,
+  } = tiendaConfiguracionBurger();
+  const [recargoSuperTexto, setRecargoSuperTexto] = useState(String(RECARGO_SUPER_INICIAL));
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideUpAnim = useRef(new Animated.Value(30)).current;
@@ -176,11 +190,31 @@ export default function PantallaGestionMenu(props: any) {
   useEffect(() => {
     // El Photo Picker del sistema no requiere permisos de galería.
     void cargarProductos();
+    void cargarConfiguracion();
     Animated.parallel([
       Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.timing(slideUpAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
     ]).start();
-  }, [cargarProductos, fadeAnim, slideUpAnim]);
+  }, [cargarProductos, cargarConfiguracion, fadeAnim, slideUpAnim]);
+
+  useEffect(() => {
+    setRecargoSuperTexto(String(recargoSuper));
+  }, [recargoSuper]);
+
+  const guardarRecargo = async () => {
+    const recargo = Number(recargoSuperTexto.replace(',', '.'));
+    if (!Number.isFinite(recargo) || recargo < 0) {
+      Alert.alert('Recargo inválido', 'Ingresá un importe válido mayor o igual a cero.');
+      return;
+    }
+
+    const resultado = await actualizarRecargoSuper(recargo);
+    if (!resultado.success) {
+      Alert.alert('No se pudo guardar', resultado.error || 'Intentá de nuevo.');
+      return;
+    }
+    Alert.alert('Configuración guardada', 'El recargo de Súper se actualizó para todas las hamburguesas.');
+  };
 
   // ============================================================
   // 📷 IMAGEN - SIN PERMISOS (Photo Picker del sistema)
@@ -539,6 +573,11 @@ export default function PantallaGestionMenu(props: any) {
             }]}>
               {formatearPrecio(typeof item.precio === 'number' ? item.precio : parseFloat(item.precio) || 0)}
             </Text>
+            {esHamburguesa(item) && (
+              <Text style={{ color: DESIGN.colors.textSecondary, fontSize: responsive.isSmallPhone ? 10 : 11, marginTop: 2 }}>
+                Súper: {formatearPrecio((Number(item.precio) || 0) + recargoSuper)}
+              </Text>
+            )}
           </View>
 
           <View style={estilos.acciones}>
@@ -605,7 +644,7 @@ export default function PantallaGestionMenu(props: any) {
         </View>
       </Animated.View>
     );
-  }, [responsive, fadeAnim, slideUpAnim, abrirFormulario, eliminarProducto, cambiarDisponibilidad, productoActualizandoId]);
+  }, [responsive, fadeAnim, slideUpAnim, abrirFormulario, eliminarProducto, cambiarDisponibilidad, productoActualizandoId, recargoSuper]);
 
   const paddingHorizontal = responsive.paddingHorizontal;
 
@@ -680,6 +719,78 @@ export default function PantallaGestionMenu(props: any) {
             ? `${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}`
             : `${productosFiltrados.length} de ${productos.length} productos`}
         </Text>
+      </View>
+
+      <View style={{
+        marginHorizontal: paddingHorizontal,
+        marginTop: 12,
+        marginBottom: 8,
+        padding: responsive.isSmallPhone ? 12 : 16,
+        borderRadius: 14,
+        backgroundColor: DESIGN.colors.surface,
+        borderWidth: 1,
+        borderColor: DESIGN.colors.border,
+      }}>
+        <Text style={{ color: DESIGN.colors.text, fontSize: responsive.labelSize, fontWeight: '700' }}>
+          Recargo común de Burger Súper
+        </Text>
+        <Text style={{ color: DESIGN.colors.textSecondary, fontSize: responsive.isSmallPhone ? 10 : 12, marginTop: 3 }}>
+          Se suma al precio Regular de todas las hamburguesas.
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+          <TextInput
+            value={recargoSuperTexto}
+            onChangeText={setRecargoSuperTexto}
+            keyboardType="decimal-pad"
+            accessibilityLabel="Recargo de Burger Súper"
+            style={{
+              flex: 1,
+              minHeight: 44,
+              paddingHorizontal: 12,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: DESIGN.colors.border,
+              backgroundColor: DESIGN.colors.surfaceHover,
+              color: DESIGN.colors.text,
+              fontSize: responsive.inputSize,
+            }}
+          />
+          <TouchableOpacity
+            onPress={() => void guardarRecargo()}
+            disabled={!recargoCargado || cargandoRecargo}
+            style={{
+              minHeight: 44,
+              paddingHorizontal: 14,
+              borderRadius: 10,
+              backgroundColor: DESIGN.colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: !recargoCargado || cargandoRecargo ? 0.55 : 1,
+            }}
+            accessibilityRole="button"
+          >
+            {cargandoRecargo ? (
+              <ActivityIndicator size="small" color={DESIGN.colors.surface} />
+            ) : (
+              <Text style={{ color: DESIGN.colors.surface, fontWeight: '700', fontSize: responsive.inputSize }}>
+                Guardar
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+        <Text style={{ color: DESIGN.colors.textSecondary, fontSize: responsive.isSmallPhone ? 10 : 12, marginTop: 8 }}>
+          Recargo actual: {formatearPrecio(recargoSuper)}
+        </Text>
+        {errorRecargo && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            <Text style={{ flex: 1, color: DESIGN.colors.accent, fontSize: responsive.isSmallPhone ? 10 : 12 }}>
+              No se pudo cargar la configuración. Aplicá la migración de Supabase y reintentá.
+            </Text>
+            <TouchableOpacity onPress={() => void cargarConfiguracion()} accessibilityRole="button">
+              <Text style={{ color: DESIGN.colors.accent, fontWeight: '700' }}>Reintentar</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       <View style={[estilos.herramientas, { paddingHorizontal }]}>

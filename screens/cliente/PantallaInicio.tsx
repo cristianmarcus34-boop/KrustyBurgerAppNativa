@@ -40,6 +40,7 @@ import { TOKENS, useResponsive } from '../../lib/colores';
 import { useColores, useTema, type PaletaTema } from '../../lib/theme';
 import { FUENTES } from '../../lib/fuentes';
 import { formatearPrecio } from '../../lib/formateador';
+import { esHamburguesa } from '../../lib/burgers';
 
 // 🚀 Imports para el sistema de permisos amigables
 import { yaVioModalPermisos, marcarModalPermisosVisto, solicitarPermisosCompletosApp } from '../../utils/permisosHelper';
@@ -302,9 +303,10 @@ const AddButton: React.FC<{
   onPress: () => void;
   size?: number;
   nombre?: string;
+  requiereSeleccionTamano?: boolean;
   colores: PaletaTema;
   estilos: any;
-}> = ({ onPress, size = 32, nombre, colores, estilos }) => {
+}> = ({ onPress, size = 32, nombre, requiereSeleccionTamano = false, colores, estilos }) => {
   const [added, setAdded] = useState(false);
   const scale = useSharedValue(1);
   const glow = useSharedValue(0);
@@ -321,6 +323,17 @@ const AddButton: React.FC<{
   const handle = () => {
     if (added) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+    if (requiereSeleccionTamano) {
+      onPress();
+      Toast.show({
+        type: 'info',
+        text1: 'Elegí el tamaño',
+        text2: nombre || 'Seleccioná Regular o Súper',
+        visibilityTime: 1500,
+        position: 'bottom',
+      });
+      return;
+    }
     scale.value = withSequence(
       withSpring(0.82, { damping: 12, stiffness: 300 }),
       withSpring(1, { damping: 10, stiffness: 200 }),
@@ -370,9 +383,19 @@ const AddButton: React.FC<{
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel={added ? 'Agregado' : 'Agregar al carrito'}
+          accessibilityLabel={
+            requiereSeleccionTamano
+              ? `Elegir tamaño de ${nombre || 'hamburguesa'}`
+              : added
+                ? 'Agregado'
+                : 'Agregar al carrito'
+          }
         >
-          <Ionicons name={added ? 'checkmark' : 'add'} size={size * 0.55} color="#fff" />
+          <Ionicons
+            name={requiereSeleccionTamano ? 'options-outline' : added ? 'checkmark' : 'add'}
+            size={size * 0.55}
+            color="#fff"
+          />
         </TouchableOpacity>
       </Animated.View>
     </View>
@@ -1189,9 +1212,16 @@ export default function PantallaInicio(props: any) {
                     {formatearPrecio(producto.precio)}
                   </Text>
                   <AddButton
-                    onPress={() => agregarProducto(producto)}
+                    onPress={() => {
+                      if (esHamburguesa(producto)) {
+                        props.navigation.navigate('DetalleProducto', { producto });
+                      } else {
+                        agregarProducto(producto);
+                      }
+                    }}
                     size={30}
                     nombre={producto.nombre}
+                    requiereSeleccionTamano={esHamburguesa(producto)}
                     colores={colores}
                     estilos={estilos}
                   />

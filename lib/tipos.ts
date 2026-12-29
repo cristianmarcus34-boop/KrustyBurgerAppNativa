@@ -110,6 +110,11 @@ export interface ElementoPedido {
     cantidad: number;
     precio_unitario: number;
     total: number;
+    descripcion?: string;
+    imagen?: string;
+    tamano?: 'regular' | 'super';
+    peso_gramos?: 85 | 125;
+    pan?: 'Pan de sésamo' | 'Pan artesano';
 }
 
 export interface Pedido {
@@ -271,6 +276,7 @@ export interface Perfil {
 export interface ElementoCarrito {
     producto: Producto;
     cantidad: number;
+    tamanoBurger?: 'regular' | 'super';
 }
 
 // ============================================================
